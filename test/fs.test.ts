@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { TestAdapter } from '@yeoman/adapter/testing';
 import type { Data as TemplateData } from 'ejs';
 import Environment from 'yeoman-environment';
+import helpers from 'yeoman-test';
 import { BaseGenerator } from '../src/generator.js';
 import type { BaseFeatures } from '../src/types.js';
 import Base from './utils.js';
@@ -394,30 +395,23 @@ describe('generators.Base (actions/fs)', () => {
     };
     const compiled = (body: string) => `module.exports = function (locals, escapeFn, include) {\n${body}\n};\n`;
 
-    beforeAll(() => {
-      root = mkdtempSync(path.join(os.tmpdir(), 'yeoman-compiled-templates-'));
-      const templates = path.join(root, 'templates');
-      mkdirSync(path.join(templates, 'partials'), { recursive: true });
-      // The template files of a package published with its templates compiled: empty.
-      writeFileSync(path.join(templates, 'data.txt.ejs'), '');
-      writeFileSync(
-        path.join(templates, 'data.txt.ejs.cjs'),
-        compiled(
-          "with (locals) { return 'compiled ' + escapeFn(name) + ' ' + this.foo + ' ' + include('partials/part', { part: 1 }); }",
-        ),
-      );
-      writeFileSync(path.join(templates, 'partials', 'part.ejs'), '');
-      writeFileSync(
-        path.join(templates, 'partials', 'part.ejs.cjs'),
-        compiled('with (locals) { return name + part; }'),
-      );
-      writeFileSync(path.join(templates, 'missing.txt.ejs'), '');
-      writeFileSync(path.join(templates, 'missing.txt.ejs.cjs'), compiled("return include('partials/none');"));
-      writeFileSync(path.join(templates, 'source.txt.ejs'), 'source <%= name %>');
-    });
-
-    afterAll(() => {
-      rmSync(root, { recursive: true, force: true });
+    beforeEach(async () => {
+      // The template files of a package published with its templates compiled are empty.
+      ({ cwd: root } = await helpers
+        .prepareTemporaryDir()
+        .withFiles('templates', {
+          'data.txt.ejs': '',
+          'data.txt.ejs.cjs': compiled(
+            "with (locals) { return 'compiled ' + escapeFn(name) + ' ' + this.foo + ' ' + include('partials/part', { part: 1 }); }",
+          ),
+          'partials/part.ejs': '',
+          'partials/part.ejs.cjs': compiled('with (locals) { return name + part; }'),
+          'missing.txt.ejs': '',
+          'missing.txt.ejs.cjs': compiled("return include('partials/none');"),
+          'source.txt.ejs': 'source <%= name %>',
+        })
+        .commitFiles()
+        .run());
     });
 
     it('renders the compiled file of a template, with its data, its context and its includes', () => {
