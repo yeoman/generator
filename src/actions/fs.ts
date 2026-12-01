@@ -5,6 +5,7 @@ import chalk from 'chalk';
 import { type MemFsEditor } from 'mem-fs-editor';
 import type { BaseGenerator } from '../generator.js';
 import type { PathOptions } from '../types.js';
+import { type CompiledTemplateOptions, isCompiledTemplate, renderCompiledTemplate } from '../util/compiled-template.js';
 import { splitPathOptions } from '../util/path-options.js';
 
 type CopyOptions = NonNullable<Parameters<MemFsEditor['copy']>[2]>;
@@ -91,6 +92,41 @@ const getTemplateContext = (generator: BaseGenerator, templatePath: string): obj
 };
 
 type CopyTplOptions = NonNullable<Parameters<MemFsEditor['copyTpl']>[3]>;
+
+/**
+ * Render a compiled template (the `compiledTemplates` feature) to the destination, as `copyTpl` does it with EJS: the
+ * file is copied with its stat, its contents the ones the compiled template renders. The destination path is not a
+ * template. False when the template is not compiled.
+ */
+const renderCompiled = (
+  generator: BaseGenerator,
+  templatePath: string,
+  destinationPath: string,
+  templateData: Record<string, unknown>,
+  copyTplOptions: CopyTplOptions | undefined,
+): boolean => {
+  if (!generator.features.compiledTemplates || !isCompiledTemplate(templatePath)) {
+    return false;
+  }
+
+  const { transformOptions, ...copyOptions } = copyTplOptions ?? {};
+  generator.fs.copy(
+    templatePath,
+    destinationPath,
+    withEditorMetadata(generator, {
+      fromBasePath: generator.templatePath(),
+      ...copyOptions,
+      fileTransform: ({ destinationPath: renderedPath }: { destinationPath: string }) => ({
+        path: destinationPath.endsWith('.ejs') ? renderedPath : renderedPath.replace(/\.ejs$/, ''),
+        contents: renderCompiledTemplate(templatePath, templateData, {
+          context: getTemplateContext(generator, templatePath),
+          ...(transformOptions as CompiledTemplateOptions | undefined),
+        }),
+      }),
+    } as CopyOptions),
+  );
+  return true;
+};
 type CopyTplAsyncOptions = NonNullable<Parameters<MemFsEditor['copyTplAsync']>[3]>;
 
 type ReadOptions = { raw?: boolean; defaults?: string | Buffer | null };
@@ -468,6 +504,9 @@ export class FsMixin {
     const templatePath = this.templatePath(...source, pathOptions);
     destination = Array.isArray(destination) ? destination : [destination];
     const destinationPath = this.destinationPath(...destination, pathOptions);
+    if (renderCompiled(this, templatePath, destinationPath, templateData, copyTplOptions)) {
+      return;
+    }
 
     this.fs.copyTpl(
       templatePath,
@@ -521,7 +560,6 @@ export class FsMixin {
     const templatePath = this.templatePath(...source, pathOptions);
     destination = Array.isArray(destination) ? destination : [destination];
     const destinationPath = this.destinationPath(...destination, pathOptions);
-
     return this.fs.copyTplAsync(
       templatePath,
       destinationPath,
