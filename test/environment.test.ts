@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { TestAdapter } from '@yeoman/adapter/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import Environment from 'yeoman-environment';
@@ -205,7 +206,115 @@ describe('Generator with environment version', () => {
             expect(dummy.checkEnvironmentVersion('2.9.0')).toBe(false);
           });
         });
+
+        describe('with a range', () => {
+          it('returns undefined when 2.8.1 satisfies it, else false', () => {
+            expect(dummy.checkEnvironmentVersion('<=2.8.1')).toBeUndefined();
+            expect(dummy.checkEnvironmentVersion('>=3.0.0')).toBe(false);
+          });
+        });
       });
+    });
+  });
+
+  describe('engines yeoman-environment of the package.json', () => {
+    beforeAll(() => {
+      env = new Environment({ skipInstall: true, adapter: new TestAdapter() });
+      getVersionStub = vi.spyOn(env, 'getVersion');
+      getVersionStub.mockReturnValue('6.1.0');
+    });
+
+    afterAll(() => {
+      getVersionStub.mockRestore();
+    });
+
+    /** The meta the environment gives, with the package.json of the generator package. */
+    const metaWith = (packageJson?: unknown) => ({ namespace: 'foo:app', getPackageJson: () => packageJson });
+    const create = (options: Record<string, unknown>) => new Base([], { namespace: 'foo:app', env, ...options } as any);
+
+    it('accepts an environment satisfying the range', () => {
+      getVersionStub.mockReturnValue('6.2.0-next.0');
+      try {
+        expect(() => create({ _meta: metaWith({ engines: { 'yeoman-environment': '>=6.2.0-0' } }) })).not.toThrow();
+        expect(() => create({ _meta: metaWith({ engines: { 'yeoman-environment': '^6.1.0' } }) })).not.toThrow();
+      } finally {
+        getVersionStub.mockReturnValue('6.1.0');
+      }
+    });
+
+    it('refuses an environment out of the range', () => {
+      expect(() => create({ _meta: metaWith({ engines: { 'yeoman-environment': '>=6.2.0' } }) })).toThrow(
+        "This generator (foo:app) requires yeoman-environment >=6.2.0, current version is 6.1.0, try reinstalling latest version of 'yo' or use '--ignore-version-check' option",
+      );
+    });
+
+    it('warns with ignoreVersionCheck or skipCheckEnv', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        const _meta = metaWith({ engines: { 'yeoman-environment': '>=6.2.0' } });
+        expect(() => create({ _meta, ignoreVersionCheck: true })).not.toThrow();
+        expect(() => create({ _meta, skipCheckEnv: true })).not.toThrow();
+        expect(warn).toHaveBeenCalledTimes(2);
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining('required: >=6.2.0 current version: 6.1.0'));
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('does not check without the range or the version of the environment', () => {
+      expect(() => create({ _meta: metaWith({ engines: { node: '>=99' } }) })).not.toThrow();
+      expect(() => create({ _meta: metaWith() })).not.toThrow();
+      getVersionStub.mockReturnValue();
+      try {
+        expect(() => create({ _meta: metaWith({ engines: { 'yeoman-environment': '>=6.2.0' } }) })).not.toThrow();
+      } finally {
+        getVersionStub.mockReturnValue('6.1.0');
+      }
+    });
+
+    it('overrides the required version of yeoman-generator', () => {
+      getVersionStub.mockReturnValue('3.0.0');
+      try {
+        expect(() => create({ _meta: metaWith({ engines: { 'yeoman-environment': '>=3.0.0' } }) })).not.toThrow();
+        expect(() => create({ _meta: metaWith({}) })).toThrow('requires yeoman-environment at least 4.0.0-rc.0');
+      } finally {
+        getVersionStub.mockReturnValue('6.1.0');
+      }
+    });
+
+    it('checks a range with checkEnvironmentVersion()', () => {
+      const generator = create({});
+      expect(generator.checkEnvironmentVersion('^6.0.0')).toBe(true);
+      expect(generator.checkEnvironmentVersion('yeoman-environment', '6.0.0 - 6.1.0')).toBe(true);
+      expect(() => generator.checkEnvironmentVersion('>=6.2.0 <7')).toThrow(
+        'requires yeoman-environment >=6.2.0 <7, current version is 6.1.0',
+      );
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        expect(generator.checkEnvironmentVersion('>=6.2.0', true)).toBe(false);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it('reads the package.json from the resolved path without the meta', async () => {
+      const { cwd } = await helpers
+        .prepareTemporaryDir()
+        .withFiles({ 'package.json': { name: 'generator-foo', engines: { 'yeoman-environment': '>=6.2.0' } } })
+        .commitFiles()
+        .run();
+      expect(() => create({ resolved: path.join(cwd, 'index.js') })).toThrow('requires yeoman-environment >=6.2.0');
+    });
+
+    it('does not look the package.json up without the file of the generator', async () => {
+      // The package.json of the current folder, the one of the project being generated.
+      await helpers
+        .prepareTemporaryDir()
+        .withFiles({ 'package.json': { name: 'my-app', engines: { 'yeoman-environment': '>=99' } } })
+        .commitFiles()
+        .run();
+      expect(() => create({ resolved: 'unknown' })).not.toThrow();
+      expect(() => create({ resolved: path.resolve('index.js') })).toThrow('requires yeoman-environment >=99');
     });
   });
 });
