@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.4.0](https://github.com/yeoman/generator/compare/v10.3.1...v10.4.0) (2026-12-03)
+
+
+### Features
+
+* read the default features of a generator from yeoman.features of its package.json ([#1907](https://github.com/yeoman/generator/issues/1907)) ([ff564d2](https://github.com/yeoman/generator/commit/ff564d2dac892f321602d1c0cc24222707fd25cd))
+
 ## [10.3.1](https://github.com/yeoman/generator/compare/v10.3.0...v10.3.1) (2026-11-16)
 
 ### Bug Fixes
