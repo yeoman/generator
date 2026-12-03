@@ -162,6 +162,11 @@ export class BaseGenerator<
    * };
    */
   readonly customFeatures!: F;
+  /**
+   * `yeoman.features` of the package.json of the generator package, given by the environment meta, without `uniqueBy`,
+   * which identifies a generator, not a package.
+   */
+  readonly #packageFeatures!: F;
   readonly #features!: F;
   readonly yoGeneratorVersion: string = packageJson.version!;
 
@@ -212,6 +217,9 @@ export class BaseGenerator<
 
     // Load parameters
     this._meta = ((actualOptions as any)._meta ?? {}) as GeneratorMeta;
+    const { uniqueBy: _uniqueBy, ...packageFeatures } =
+      this._meta.getPackageJson?.<{ yeoman?: { features?: BaseFeatures } }>()?.yeoman?.features ?? {};
+    this.#packageFeatures = packageFeatures as F;
     this._args = actualArgs;
     this.options = generatorOptions as any;
 
@@ -290,18 +298,19 @@ export class BaseGenerator<
     // The instance of the generator: the one of the namespace, else the argument with `unique: 'argument'`.
     const instanceId =
       this._namespaceId?.instanceId ??
-      (this.#features.unique === 'argument' && this._args.length === 1 ? this._args[0] : undefined);
+      (this.features.unique === 'argument' && this._args.length === 1 ? this._args[0] : undefined);
 
-    if (this.#features.unique && !this.#features.uniqueBy) {
+    const { unique, uniqueBy: givenUniqueBy } = this.features;
+    if (unique && !givenUniqueBy) {
       let uniqueBy: string;
-      if (this.#features.unique === true || this.#features.unique === 'namespace') {
+      if (unique === true || unique === 'namespace') {
         uniqueBy = this._namespace;
-      } else if (this.#features.unique === 'argument' && instanceId !== undefined) {
+      } else if (unique === 'argument' && instanceId !== undefined) {
         const namespaceId = requireNamespace(this._namespace).with({ instanceId });
         uniqueBy = namespaceId.id;
       } else {
         throw new Error(
-          `Error generating a uniqueBy value. Uniqueness '${this.#features.unique}' not supported by '${this._namespace}'`,
+          `Error generating a uniqueBy value. Uniqueness '${unique}' not supported by '${this._namespace}'`,
         );
       }
 
@@ -350,8 +359,16 @@ export class BaseGenerator<
     Object.assign(this.#features, features);
   }
 
+  /**
+   * The features of the generator: the ones given to the constructor or by `setFeatures()`, over `customFeatures`, over
+   * `yeoman.features` of the package.json of the generator package (read with the `getPackageJson()` of the meta given
+   * by the environment), feature by feature.
+   * `customFeatures`, a field of the class, is set after the constructor: the features read by the constructor
+   * (`unique`, `disableInGeneratorOptionsSupport`, `customPriorities`) are the ones of the constructor over the ones of
+   * the package.json.
+   */
   get features(): F {
-    return Object.freeze({ ...this.customFeatures, ...this.#features });
+    return Object.freeze({ ...this.#packageFeatures, ...this.customFeatures, ...this.#features });
   }
 
   checkEnvironmentVersion(version: string, warning?: boolean): boolean | undefined;

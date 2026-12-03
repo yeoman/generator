@@ -16,6 +16,33 @@ After reading the getting started guide, you might want to read the code source 
 
 [API documentation for v4.x](https://yeoman.github.io/generator/4.x).
 
+### Features
+
+Features configure the behavior of a generator. They are given to the constructor, or declared by the class with `customFeatures`:
+
+```js
+import Generator from 'yeoman-generator';
+
+export default class extends Generator {
+  constructor(args, options) {
+    super(args, options, { unique: 'namespace' });
+  }
+}
+```
+
+The default features of every generator of a package can be declared in its `package.json`, under `yeoman.features`, without a parent class shared by the generators of the package:
+
+```json
+{
+  "name": "generator-foo",
+  "yeoman": {
+    "features": { "unique": "namespace", "disableLodashProperty": true }
+  }
+}
+```
+
+The `package.json` is read with the `getPackageJson()` of the generator meta, given by the environment, so these defaults apply to generators instantiated by an environment from a package. Each feature given to the constructor or to `setFeatures()` overrides the same feature of `customFeatures`, which overrides the same feature of `yeoman.features`. `customFeatures`, a field of the class, is set after the constructor, so the features the constructor reads (`unique`, `disableInGeneratorOptionsSupport`, `customPriorities`) are overridden only by the features given to the constructor. Only features with JSON values can be declared in the `package.json`, and `uniqueBy`, which identifies a generator, is ignored there.
+
 ### Debugging
 
 See the [debugging guide](http://yeoman.io/authoring/debugging.html).
