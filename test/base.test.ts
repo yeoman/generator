@@ -2264,6 +2264,75 @@ describe('Base', () => {
       expect(gen.features.foo).toBe(true);
       expect(gen.features.bar).toBe(true);
     });
+
+    describe('yeoman.features of the package.json', () => {
+      /** The meta the environment gives, with the package.json of the generator package. */
+      const metaWith = (packageJson?: unknown) => ({
+        namespace: 'foo:app',
+        getPackageJson: vi.fn().mockReturnValue(packageJson),
+      });
+
+      it('are the default features', () => {
+        const _meta = metaWith({ yeoman: { features: { disableLodashProperty: true, foo: 'package' } } });
+        const gen = new Base([], { namespace: 'foo:app', env, _meta } as any);
+        expect(gen.features).toMatchObject({ disableLodashProperty: true, foo: 'package' });
+        expect(() => gen._).toThrow('the disableLodashProperty feature is set');
+        expect(_meta.getPackageJson).toHaveBeenCalled();
+      });
+
+      it('are overridden feature by feature by the constructor, setFeatures() and customFeatures', () => {
+        class Dummy extends Base {
+          customFeatures = { custom: 'class' } as BaseFeatures;
+        }
+
+        const _meta = metaWith({
+          yeoman: { features: { foo: 'package', bar: 'package', custom: 'package', set: 'package', kept: 'package' } },
+        });
+        const gen = new Dummy([], { namespace: 'foo:app', env, _meta } as any, { foo: 'constructor' } as BaseFeatures);
+        gen.setFeatures({ set: 'setFeatures' } as BaseFeatures);
+        expect(gen.features).toMatchObject({
+          foo: 'constructor',
+          custom: 'class',
+          set: 'setFeatures',
+          kept: 'package',
+        });
+      });
+
+      it('apply unique in the constructor', () => {
+        const _meta = metaWith({ yeoman: { features: { unique: 'argument' } } });
+        expect(new Base(['bar'], { namespace: 'foo:app', env, _meta } as any).features.uniqueBy).toBe('foo:app#bar');
+        expect(
+          new Base(['bar'], { namespace: 'foo:app', env, _meta } as any, { unique: 'namespace' }).features.uniqueBy,
+        ).toBe('foo:app');
+      });
+
+      it('do not give uniqueBy, which identifies a generator', () => {
+        const _meta = metaWith({ yeoman: { features: { unique: true, uniqueBy: 'shared' } } });
+        expect(new Base([], { namespace: 'foo:app', env, _meta } as any).features.uniqueBy).toBe('foo:app');
+        expect(new Base([], { namespace: 'foo:other', env, _meta } as any).features.uniqueBy).toBe('foo:other');
+      });
+
+      it('are read by the constructor before customFeatures is set', () => {
+        class Dummy extends Base {
+          customFeatures = { unique: false } as BaseFeatures;
+        }
+
+        const _meta = metaWith({ yeoman: { features: { unique: 'namespace' } } });
+        // customFeatures is set after the constructor: only the features of the constructor override the package.json.
+        expect(new Dummy([], { namespace: 'foo:app', env, _meta } as any).features.uniqueBy).toBe('foo:app');
+        expect(
+          new Dummy([], { namespace: 'foo:app', env, _meta } as any, { unique: false }).features.uniqueBy,
+        ).toBeUndefined();
+      });
+
+      it('are none without yeoman.features, a package.json or getPackageJson', () => {
+        for (const _meta of [metaWith({ name: 'generator-foo' }), metaWith(), { namespace: 'foo:app' }, undefined]) {
+          expect(
+            new Base([], { namespace: 'foo:app', env, _meta } as any, { bar: true } as BaseFeatures).features,
+          ).toEqual({ bar: true });
+        }
+      });
+    });
   });
 
   describe('#features', () => {

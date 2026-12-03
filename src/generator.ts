@@ -5,7 +5,7 @@ import os from 'node:os';
 import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import type * as Lodash from 'lodash-es';
-import { lte as semverLte } from 'semver';
+import { satisfies as semverSatisfies, valid as semverValid } from 'semver';
 import { findUpSync } from 'find-up-simple';
 import chalk from 'chalk';
 import minimist from 'minimist';
@@ -162,6 +162,11 @@ export class BaseGenerator<
    * };
    */
   readonly customFeatures!: F;
+  /**
+   * `yeoman.features` of the package.json of the generator package, given by the environment meta, without `uniqueBy`,
+   * which identifies a generator, not a package.
+   */
+  readonly #packageFeatures!: F;
   readonly #features!: F;
   readonly yoGeneratorVersion: string = packageJson.version!;
 
@@ -212,6 +217,9 @@ export class BaseGenerator<
 
     // Load parameters
     this._meta = ((actualOptions as any)._meta ?? {}) as GeneratorMeta;
+    const { uniqueBy: _uniqueBy, ...packageFeatures } =
+      this._meta.getPackageJson?.<{ yeoman?: { features?: BaseFeatures } }>()?.yeoman?.features ?? {};
+    this.#packageFeatures = packageFeatures as F;
     this._args = actualArgs;
     this.options = generatorOptions as any;
 
@@ -290,18 +298,19 @@ export class BaseGenerator<
     // The instance of the generator: the one of the namespace, else the argument with `unique: 'argument'`.
     const instanceId =
       this._namespaceId?.instanceId ??
-      (this.#features.unique === 'argument' && this._args.length === 1 ? this._args[0] : undefined);
+      (this.features.unique === 'argument' && this._args.length === 1 ? this._args[0] : undefined);
 
-    if (this.#features.unique && !this.#features.uniqueBy) {
+    const { unique, uniqueBy: givenUniqueBy } = this.features;
+    if (unique && !givenUniqueBy) {
       let uniqueBy: string;
-      if (this.#features.unique === true || this.#features.unique === 'namespace') {
+      if (unique === true || unique === 'namespace') {
         uniqueBy = this._namespace;
-      } else if (this.#features.unique === 'argument' && instanceId !== undefined) {
+      } else if (unique === 'argument' && instanceId !== undefined) {
         const namespaceId = requireNamespace(this._namespace).with({ instanceId });
         uniqueBy = namespaceId.id;
       } else {
         throw new Error(
-          `Error generating a uniqueBy value. Uniqueness '${this.#features.unique}' not supported by '${this._namespace}'`,
+          `Error generating a uniqueBy value. Uniqueness '${unique}' not supported by '${this._namespace}'`,
         );
       }
 
@@ -334,7 +343,13 @@ export class BaseGenerator<
       }
     }
 
-    this.checkEnvironmentVersion(requiredEnvironmentVersion, this.options.skipCheckEnv ?? false);
+    // The range of `engines['yeoman-environment']` of the package.json of the generator package overrides the required
+    // version. Without the file of the generator, the lookup would find the package.json of the current folder.
+    const packageJson = this.#rootGeneratorPackageJson(path.isAbsolute(this.resolved ?? ''));
+    this.checkEnvironmentVersion(
+      packageJson?.engines?.['yeoman-environment'] ?? requiredEnvironmentVersion,
+      this.options.skipCheckEnv ?? false,
+    );
   }
 
   /**
@@ -350,10 +365,23 @@ export class BaseGenerator<
     Object.assign(this.#features, features);
   }
 
+  /**
+   * The features of the generator: the ones given to the constructor or by `setFeatures()`, over `customFeatures`, over
+   * `yeoman.features` of the package.json of the generator package (read with the `getPackageJson()` of the meta given
+   * by the environment), feature by feature.
+   * `customFeatures`, a field of the class, is set after the constructor: the features read by the constructor
+   * (`unique`, `disableInGeneratorOptionsSupport`, `customPriorities`) are the ones of the constructor over the ones of
+   * the package.json.
+   */
   get features(): F {
-    return Object.freeze({ ...this.customFeatures, ...this.#features });
+    return Object.freeze({ ...this.#packageFeatures, ...this.customFeatures, ...this.#features });
   }
 
+  /**
+   * Check the version of a package of the running environment, yeoman-environment by default.
+   * @param version - the minimum version, or a semver range (prereleases included)
+   * @param warning - warn instead of throwing when the version is not satisfied
+   */
   checkEnvironmentVersion(version: string, warning?: boolean): boolean | undefined;
   checkEnvironmentVersion(packageDependency: string, version: string, warning?: boolean): boolean | undefined;
   checkEnvironmentVersion(packageDependency: string, version?: string | boolean, warning = false): boolean | undefined {
@@ -366,9 +394,15 @@ export class BaseGenerator<
       versionToCheck = version;
     }
 
+    // A version is the minimum version: `>=version`.
+    const isVersion = semverValid(versionToCheck) !== null;
+    const range = isVersion ? `>=${versionToCheck}` : versionToCheck;
+    const satisfies = (currentVersion: string) => semverSatisfies(currentVersion, range, { includePrerelease: true });
+    const required = isVersion ? `at least ${versionToCheck}` : versionToCheck;
+
     const returnError = (currentVersion: string) => {
       return new Error(
-        `This generator (${this._namespace}) requires ${packageDependency} at least ${versionToCheck}, current version is ${currentVersion}, try reinstalling latest version of 'yo' or use '--ignore-version-check' option`,
+        `This generator (${this._namespace}) requires ${packageDependency} ${required}, current version is ${currentVersion}, try reinstalling latest version of 'yo' or use '--ignore-version-check' option`,
       );
     };
 
@@ -379,7 +413,7 @@ export class BaseGenerator<
 
       console.warn(`It's not possible to check version with running Environment less than ${ENV_VER_WITH_VER_API}`);
       console.warn('Some features may be missing');
-      if (semverLte(versionToCheck, '2.8.1')) {
+      if (satisfies('2.8.1')) {
         return undefined;
       }
 
@@ -387,7 +421,7 @@ export class BaseGenerator<
     }
 
     const runningVersion = this.env.getVersion(packageDependency);
-    if (runningVersion !== undefined && semverLte(versionToCheck, runningVersion)) {
+    if (runningVersion !== undefined && satisfies(runningVersion)) {
       return true;
     }
 
@@ -398,7 +432,7 @@ export class BaseGenerator<
 
     if (this.options.ignoreVersionCheck || warning) {
       console.warn(
-        `Current ${packageDependency} is not compatible with current generator, min required: ${versionToCheck} current version: ${runningVersion}. Some features may be missing, try updating reinstalling 'yo'.`,
+        `Current ${packageDependency} is not compatible with current generator, ${isVersion ? 'min ' : ''}required: ${versionToCheck} current version: ${runningVersion}. Some features may be missing, try updating reinstalling 'yo'.`,
       );
       return false;
     }
@@ -848,20 +882,21 @@ export class BaseGenerator<
    * Uses `meta.getPackageJson` when provided by the environment (parsed once per package and cached by the environment).
    * Otherwise, when the generator package's path is provided through meta, read its package.json directly.
    * Otherwise (legacy environments, stubs, direct instantiation) look the package.json up from the resolved path,
-   * keeping only `name` and `version`. A package.json of a folder inside the package, like `{ "type": "module" }` of a
-   * `dist` folder, has neither and is skipped.
+   * keeping only `name`, `version` and `engines`. A package.json of a folder inside the package, like
+   * `{ "type": "module" }` of a `dist` folder, has neither name nor version and is skipped.
+   * @param lookup - look the package.json up from the resolved path without the meta
    */
-  #rootGeneratorPackageJson(): Pick<PackageJson, 'name' | 'version'> | undefined {
+  #rootGeneratorPackageJson(lookup = true): Pick<PackageJson, 'name' | 'version' | 'engines'> | undefined {
     const packageJson = (this as any)._meta?.getPackageJson?.();
-    if (packageJson) {
-      return packageJson as PackageJson;
+    if (packageJson || !lookup) {
+      return packageJson as PackageJson | undefined;
     }
 
     let filePath = findUpSync('package.json', { cwd: this.resolved });
     while (filePath) {
-      const { name, version } = JSON.parse(readFileSync(filePath, 'utf8')) as PackageJson;
+      const { name, version, engines } = JSON.parse(readFileSync(filePath, 'utf8')) as PackageJson;
       if (name || version) {
-        return { name, version };
+        return { name, version, engines };
       }
 
       const folder = dirname(filePath);
