@@ -164,6 +164,16 @@ export type BaseFeatures = Merge<
      * has an unpredictable context, which `'throw'` and `'none'` avoid.
      */
     templateContext?: 'warn' | 'throw' | 'none' | 'generator';
+
+    /**
+     * Render the compiled file of a template instead of the template, in `renderTemplate` and `renderTemplates`, when
+     * it exists: the CommonJS module `<template>.cjs` next to it,
+     * exporting the function EJS compiles the template to, `function (locals, escapeFn, include)`. A package published
+     * with its templates compiled keeps each template file, which may be empty. The includes of a compiled template are
+     * compiled templates, and its destination path is not rendered as a template. A glob source is rendered with EJS,
+     * as the templates of the async methods and of `this.fs.copyTpl` directly. Disabled by default.
+     */
+    compiledTemplates?: boolean;
   },
   FeaturesApi
 >;

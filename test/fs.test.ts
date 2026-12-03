@@ -5,6 +5,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { TestAdapter } from '@yeoman/adapter/testing';
 import type { Data as TemplateData } from 'ejs';
 import Environment from 'yeoman-environment';
+import helpers from 'yeoman-test';
 import { BaseGenerator } from '../src/generator.js';
 import type { BaseFeatures } from '../src/types.js';
 import Base from './utils.js';
@@ -380,6 +381,66 @@ describe('generators.Base (actions/fs)', () => {
       expect(templateCalls).toEqual([['from', { allowOutsideRoot: true }]]);
       const [call] = (base.fs.copyTpl as ReturnType<typeof vi.fn>).mock.calls;
       expect(call[3]).not.toHaveProperty('allowOutsideRoot');
+    });
+  });
+
+  describe('compiledTemplates feature', () => {
+    let root: string;
+    const createGenerator = (features: BaseFeatures = { compiledTemplates: true }) => {
+      const generator = new Base({ env: createEnv(), namespace: 'dummy:app' }, features);
+      generator.sourceRoot(path.join(root, 'templates'));
+      generator.destinationRoot(path.join(root, 'destination'));
+      (generator as any).foo = 'from-generator';
+      return generator;
+    };
+    const compiled = (body: string) => `module.exports = function (locals, escapeFn, include) {\n${body}\n};\n`;
+
+    beforeEach(async () => {
+      // The template files of a package published with its templates compiled are empty.
+      ({ cwd: root } = await helpers
+        .prepareTemporaryDir()
+        .withFiles('templates', {
+          'data.txt.ejs': '',
+          'data.txt.ejs.cjs': compiled(
+            "with (locals) { return 'compiled ' + escapeFn(name) + ' ' + this.foo + ' ' + include('partials/part', { part: 1 }); }",
+          ),
+          'partials/part.ejs': '',
+          'partials/part.ejs.cjs': compiled('with (locals) { return name + part; }'),
+          'missing.txt.ejs': '',
+          'missing.txt.ejs.cjs': compiled("return include('partials/none');"),
+          'source.txt.ejs': 'source <%= name %>',
+        })
+        .commitFiles()
+        .run());
+    });
+
+    it('renders the compiled file of a template, with its data, its context and its includes', () => {
+      const generator = createGenerator();
+      generator.renderTemplate('data.txt.ejs', 'sync.txt.ejs', { name: '<a>' });
+      expect(generator.readDestination('sync.txt.ejs')).toBe('compiled &lt;a&gt; from-generator <a>1');
+    });
+
+    it('renders the template with EJS in renderTemplateAsync', async () => {
+      const generator = createGenerator();
+      await generator.renderTemplateAsync('data.txt.ejs', 'async.txt', { name: '<a>' });
+      expect(generator.readDestination('async.txt')).toBe('');
+    });
+
+    it('renders a template without a compiled file with EJS', () => {
+      const generator = createGenerator();
+      generator.renderTemplate('source.txt.ejs', 'source.txt', { name: 'a' });
+      expect(generator.readDestination('source.txt')).toBe('source a');
+    });
+
+    it('refuses the include of a template which is not compiled', () => {
+      const generator = createGenerator();
+      expect(() => generator.renderTemplate('missing.txt.ejs', 'missing.txt', {})).toThrow(/includes partials\/none/);
+    });
+
+    it('renders the template with EJS by default', () => {
+      const generator = createGenerator({});
+      generator.renderTemplate('data.txt.ejs', 'disabled.txt', { name: 'a' });
+      expect(generator.readDestination('disabled.txt')).toBe('');
     });
   });
 
