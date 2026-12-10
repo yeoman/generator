@@ -1304,6 +1304,28 @@ describe('Base', () => {
       expect(dummy.destinationRoot(destinationRoot)).toBe(destinationRoot);
       expect(fs.existsSync(destinationRoot)).toBeFalsy();
     });
+
+    it('resolves a relative path against the cwd of the environment', () => {
+      const cwd = path.join(process.cwd(), 'environment-cwd');
+      const generator = new Dummy([], {
+        resolved: resolveddir,
+        namespace: 'dummy',
+        env: createEnv({ cwd }),
+        destinationRoot: 'app',
+      });
+      expect(generator.destinationRoot()).toBe(path.join(cwd, 'app'));
+
+      expect(generator.destinationRoot('other')).toBe(path.join(cwd, 'other'));
+    });
+  });
+
+  describe('#sourceRoot()', () => {
+    it('resolves a relative path against the cwd of the environment', () => {
+      const cwd = path.join(process.cwd(), 'environment-cwd');
+      const generator = new Dummy([], { resolved: resolveddir, namespace: 'dummy', env: createEnv({ cwd }) });
+
+      expect(generator.sourceRoot('templates')).toBe(path.join(cwd, 'templates'));
+    });
   });
 
   describe('#createSimpleGit()', () => {
