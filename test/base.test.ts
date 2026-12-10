@@ -1211,6 +1211,29 @@ describe('Base', () => {
       expect(dummy.templatePath()).toBe(dummy.sourceRoot());
     });
 
+    it('checks a path inside the root without resolving it', () => {
+      const relative = vi.spyOn(path, 'relative');
+      try {
+        expect(dummy.templatePath('dir', 'bar.js')).toBe(path.join(dummy.sourceRoot(), 'dir', 'bar.js'));
+        expect(dummy.templatePath(dummy.sourceRoot())).toBe(dummy.sourceRoot());
+        expect(dummy.destinationPath('dir', 'bar.js')).toBe(path.join(dummy.destinationRoot(), 'dir', 'bar.js'));
+        expect(relative).not.toHaveBeenCalled();
+      } finally {
+        relative.mockRestore();
+      }
+    });
+
+    it('does not check the root with allowTemplatesOutsideRoot feature', () => {
+      const generator = new Dummy([], { env, resolved: 'foo/bar' }, { allowTemplatesOutsideRoot: true });
+      const relative = vi.spyOn(path, 'relative');
+      try {
+        expect(generator.templatePath(outsidePath)).toBe(outsidePath);
+        expect(relative).not.toHaveBeenCalled();
+      } finally {
+        relative.mockRestore();
+      }
+    });
+
     it('ignores a trailing options object when joining', () => {
       expect(dummy.templatePath('dir/', 'bar.js', {})).toBe(path.join(dummy.sourceRoot(), '/dir/bar.js'));
     });
@@ -1274,6 +1297,17 @@ describe('Base', () => {
         expect(() => generator.templatePath(outsidePath)).toThrow(/allowPackageTemplates/);
         expect(() => generator.templatePath(`${packagePath}-sibling/bar.js`)).toThrow(/outside the source root/);
         expect(() => generator.templatePath(path.join(packagePath, '..', 'bar.js'))).toThrow(/outside the source root/);
+      });
+
+      it('allows path inside a packagePath with a trailing separator', () => {
+        const generator = new Dummy(
+          [],
+          { env, resolved, _meta: { namespace: 'dummy', packagePath: `${packagePath}${path.sep}` } },
+          { allowPackageTemplates: true },
+        );
+        expect(generator.templatePath(sharedTemplate)).toBe(sharedTemplate);
+        expect(generator.templatePath(packagePath)).toBe(packagePath);
+        expect(() => generator.templatePath(`${packagePath}-sibling/bar.js`)).toThrow(/outside the source root/);
       });
 
       it('is not applied without the feature', () => {
@@ -2430,6 +2464,25 @@ describe('Base', () => {
 
           it('allows a template of the generator package with allowPackageTemplates', () => {
             expect(create({ allowPackageTemplates: true }).templatePath(sharedTemplate)).toBe(sharedTemplate);
+          });
+
+          it('are read only for a path outside the root, which each of them allows', () => {
+            const generator = create({ allowTemplatesOutsideRoot: true, allowDestinationOutsideRoot: true });
+            const packageGenerator = create({ allowPackageTemplates: true });
+            const features = vi.spyOn(generator, 'features', 'get');
+            const packageFeatures = vi.spyOn(packageGenerator, 'features', 'get');
+
+            expect(generator.templatePath('bar.js')).toBe(path.join(generator.sourceRoot(), 'bar.js'));
+            expect(generator.destinationPath('bar.js')).toBe(path.join(generator.destinationRoot(), 'bar.js'));
+            expect(packageGenerator.templatePath('bar.js')).toBe(path.join(packageGenerator.sourceRoot(), 'bar.js'));
+            expect(features).not.toHaveBeenCalled();
+            expect(packageFeatures).not.toHaveBeenCalled();
+
+            expect(generator.templatePath(outsidePath)).toBe(outsidePath);
+            expect(generator.destinationPath(outsidePath)).toBe(outsidePath);
+            expect(packageGenerator.templatePath(sharedTemplate)).toBe(sharedTemplate);
+            expect(features).toHaveBeenCalled();
+            expect(packageFeatures).toHaveBeenCalled();
           });
 
           it('transforms the config and the global config with configTransform', () => {
