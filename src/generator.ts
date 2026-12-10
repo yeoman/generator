@@ -969,12 +969,12 @@ export class BaseGenerator<
    * Change the generator destination root directory.
    * This path is used to find storage, when using a file system helper method (like
    * `this.write` and `this.copy`)
-   * @param rootPath new destination root path
+   * @param rootPath new destination root path, a relative one is resolved against the cwd of the environment
    * @return destination root path
    */
   destinationRoot(rootPath?: string) {
     if (typeof rootPath === 'string') {
-      this._destinationRoot = pathResolve(rootPath);
+      this._destinationRoot = pathResolve(this.env.cwd, rootPath);
       if ('getContextMap' in this.env) {
         this._contextMap = (this.env as any).getContextMap(this._destinationRoot);
       }
@@ -994,11 +994,12 @@ export class BaseGenerator<
   /**
    * Get or change the generator source root directory.
    * This path is used by multiples file system methods like (`this.read` and `this.copy`)
-   * @param rootPath new source root path
+   * @param rootPath new source root path, a relative one is resolved against the cwd of the environment
    */
   sourceRoot(rootPath?: string): string {
     if (typeof rootPath === 'string') {
-      this._sourceRoot = pathResolve(rootPath);
+      // A generator created for its help may have no environment.
+      this._sourceRoot = pathResolve(this.env?.cwd ?? '', rootPath);
     }
 
     return this._sourceRoot;
