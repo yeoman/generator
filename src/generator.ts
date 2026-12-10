@@ -573,7 +573,17 @@ export class BaseGenerator<
   ): Promise<A> {
     const storageForQuestion: Record<string, Storage> = {};
 
-    const arrayQuestions: Array<PromptQuestion<A>> = Array.isArray(questions) ? questions : [questions];
+    // Copies of the questions and of their choices: their defaults, their askAnswered and their checked choices are set
+    // for this prompt only.
+    const arrayQuestions = (Array.isArray(questions) ? questions : [questions]).map(question => {
+      const { choices } = question as { choices?: unknown };
+      return {
+        ...question,
+        ...(Array.isArray(choices) && {
+          choices: choices.map(choice => (typeof choice === 'object' && choice !== null ? { ...choice } : choice)),
+        }),
+      } as PromptQuestion<A>;
+    });
 
     const getAnswerFromStorage = (question: PromptQuestion<A>): undefined | [string, any] => {
       const questionRef = question.storage ?? storage;

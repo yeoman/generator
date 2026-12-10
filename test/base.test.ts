@@ -2325,6 +2325,27 @@ describe('Base', () => {
         expect(promptSpy.mock.calls[0][0][0].askAnswered).toEqual(true);
       });
     });
+
+    it('does not change the questions', async () => {
+      const createQuestion = () => ({
+        type: 'checkbox',
+        name: 'prompt1',
+        message: 'dummy',
+        store: true,
+        choices: [{ name: 'A', value: 'a', checked: true }, 'b'],
+      });
+      const question = createQuestion();
+      dummy.options.skipGlobalConfig = true;
+      dummy.config.set('promptValues', { prompt1: ['b'] });
+
+      await dummy.prompt([question], dummy.config);
+      expect(question).toEqual(createQuestion());
+
+      const [[prompts, answers]] = promptSpy.mock.calls;
+      expect(prompts[0].askAnswered).toBe(true);
+      expect(prompts[0].default(answers)).toBe('prompt1Value');
+      expect(prompts[0].choices[0].checked).toBe(false);
+    });
   });
 
   describe('feature', () => {
