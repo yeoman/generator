@@ -1435,6 +1435,12 @@ describe('Base', () => {
       });
     });
 
+    it('queues the transform streams without options', () => {
+      const queueTask = vi.spyOn(testGen, 'queueTask');
+      testGen.queueTransformStream(undefined, passthrough());
+      expect(queueTask).toHaveBeenCalledWith(expect.objectContaining({ queueName: 'transform' }));
+    });
+
     it('add multiple transform streams to the commit stream', () => {
       Object.assign(TestGenerator.prototype, {
         writing(this: Base) {
