@@ -486,6 +486,50 @@ describe('generators.Base (actions/fs)', () => {
     });
   });
 
+  describe('#copyTemplate source root', () => {
+    let root: string;
+    const createGenerator = () => {
+      const generator = new Base({ env: createEnv(), namespace: 'dummy:app' });
+      generator.sourceRoot(path.join(root, 'templates'));
+      generator.destinationRoot(path.join(root, 'destination'));
+      return generator;
+    };
+
+    beforeAll(() => {
+      root = mkdtempSync(path.join(os.tmpdir(), 'yeoman-copy-template-'));
+      mkdirSync(path.join(root, 'templates'), { recursive: true });
+      writeFileSync(path.join(root, 'templates', 'inside.txt'), 'inside');
+      writeFileSync(path.join(root, 'outside.txt'), 'outside');
+    });
+
+    afterAll(() => {
+      rmSync(root, { recursive: true, force: true });
+    });
+
+    it('copies the templates inside the source root', () => {
+      const generator = createGenerator();
+      generator.copyTemplate('inside.txt', 'inside.txt');
+      generator.copyTemplate('*.txt', 'globbed');
+      expect(generator.readDestination('inside.txt')).toBe('inside');
+      expect(generator.readDestination('globbed/inside.txt')).toBe('inside');
+    });
+
+    it('throws on a template outside the source root, like copyTemplateAsync', async () => {
+      const generator = createGenerator();
+      const message = /outside the source root/;
+      expect(() => generator.copyTemplate('../outside.txt', 'outside.txt')).toThrow(message);
+      expect(() => generator.copyTemplate(['inside.txt', path.join(root, 'outside.txt')], 'files')).toThrow(message);
+      await expect(generator.copyTemplateAsync('../outside.txt', 'outside.txt')).rejects.toThrow(message);
+      expect(generator.existsDestination('outside.txt')).toBe(false);
+    });
+
+    it('copies a template outside the source root with allowOutsideRoot', () => {
+      const generator = createGenerator();
+      generator.copyTemplate('../outside.txt', 'outside.txt', { allowOutsideRoot: true });
+      expect(generator.readDestination('outside.txt')).toBe('outside');
+    });
+  });
+
   describe('#renderTemplate', () => {
     const getAllReturn = {};
     const getPathReturn = { foo: 'bar' };
