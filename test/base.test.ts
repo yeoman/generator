@@ -2653,4 +2653,29 @@ describe('Base', () => {
       expect(gen.getTaskNames()).toStrictEqual(['default', 'initializing']);
     });
   });
+
+  describe('queueOwnTasks', () => {
+    it('should read the task sources once for every priority', () => {
+      class Gen extends Base {
+        initializing() {}
+
+        writing() {}
+
+        end() {}
+      }
+
+      const gen = new Gen([], { env });
+      const getTaskSources = vi.spyOn(gen, 'getTaskSourcesPropertyDescriptors');
+      const queueTask = vi.spyOn(env, 'queueTask');
+      gen.queueOwnTasks({});
+
+      expect(getTaskSources).toHaveBeenCalledTimes(1);
+      expect(queueTask.mock.calls.map(([queueName]) => queueName)).toStrictEqual(['initializing', 'writing', 'end']);
+
+      // Without queueOwnTasks, the task sources are read again.
+      (Gen.prototype as any).default = () => {};
+      expect(gen.getTaskNames()).toStrictEqual(['initializing', 'writing', 'end', 'default']);
+      expect(getTaskSources).toHaveBeenCalledTimes(2);
+    });
+  });
 });

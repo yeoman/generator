@@ -25,6 +25,9 @@ const methodIsValid = function (name: string) {
   return !name.startsWith('_') && name !== 'constructor';
 };
 
+/** The task sources of a generator queueing its tasks: queueOwnTasks() reads them once, for every priority. */
+const queueingTaskSources = new WeakMap<object, Record<string, PropertyDescriptor>>();
+
 export abstract class TasksMixin {
   // Queues map: generator's queue name => grouped-queue's queue name (custom name)
   readonly _queues!: Record<string, Priority>;
@@ -191,7 +194,7 @@ export abstract class TasksMixin {
     const propertyName = `${taskPrefix}${name}`;
     const property = taskOptions.taskOrigin
       ? Object.getOwnPropertyDescriptor(taskOptions.taskOrigin, propertyName)
-      : this.getTaskSourcesPropertyDescriptors()[propertyName];
+      : (queueingTaskSources.get(this) ?? this.getTaskSourcesPropertyDescriptors())[propertyName];
 
     if (!property) return [];
 
@@ -246,7 +249,7 @@ export abstract class TasksMixin {
    * Get task names.
    */
   getTaskNames(this: BaseGeneratorImpl): string[] {
-    const methods = Object.keys(this.getTaskSourcesPropertyDescriptors());
+    const methods = Object.keys(queueingTaskSources.get(this) ?? this.getTaskSourcesPropertyDescriptors());
     let validMethods = methods.filter(method => methodIsValid(method));
     const { taskPrefix, tasksMatchingPriority } = this.features;
 
@@ -269,34 +272,40 @@ export abstract class TasksMixin {
     this._running = true;
     this._taskStatus = { cancelled: false, timestamp: new Date() };
 
-    const validMethods = this.getTaskNames();
-    if (validMethods.length === 0 && !this._prompts?.length && !this.customLifecycle) {
-      throw new Error('This Generator is empty. Add at least one method for it to run.');
-    }
+    // The task sources are read once, for the task names and for every priority.
+    queueingTaskSources.set(this, this.getTaskSourcesPropertyDescriptors());
+    try {
+      const validMethods = this.getTaskNames();
+      if (validMethods.length === 0 && !this._prompts?.length && !this.customLifecycle) {
+        throw new Error('This Generator is empty. Add at least one method for it to run.');
+      }
 
-    this.emit('before:queueOwnTasks');
+      this.emit('before:queueOwnTasks');
 
-    if (this._prompts?.length) {
-      this.queueTask({
-        method: async () => (this as any).prompt(this._prompts, this.config),
-        taskName: 'Prompt registered questions',
-        queueName: 'prompting',
-        cancellable: true,
-      });
-
-      if (validMethods.length === 0) {
+      if (this._prompts?.length) {
         this.queueTask({
-          method: () => {
-            (this as any).renderTemplate();
-          },
-          taskName: 'Empty generator: copy templates',
-          queueName: 'writing',
+          method: async () => (this as any).prompt(this._prompts, this.config),
+          taskName: 'Prompt registered questions',
+          queueName: 'prompting',
           cancellable: true,
         });
-      }
-    }
 
-    for (const methodName of validMethods) this.queueOwnTask(methodName, taskOptions);
+        if (validMethods.length === 0) {
+          this.queueTask({
+            method: () => {
+              (this as any).renderTemplate();
+            },
+            taskName: 'Empty generator: copy templates',
+            queueName: 'writing',
+            cancellable: true,
+          });
+        }
+      }
+
+      for (const methodName of validMethods) this.queueOwnTask(methodName, taskOptions);
+    } finally {
+      queueingTaskSources.delete(this);
+    }
 
     this.emit('queueOwnTasks');
   }
@@ -311,7 +320,9 @@ export abstract class TasksMixin {
 
     const { _taskStatus: taskStatus, _namespace: namespace } = this;
 
-    debug(`Queueing ${namespace}#${methodName} with options %o`, { ...task, method: undefined });
+    if (debug.enabled) {
+      debug(`Queueing ${namespace}#${methodName} with options %o`, { ...task, method: undefined });
+    }
     this.env.queueTask(queueName, async () => this.executeTask(task, undefined, taskStatus), {
       once: once ? methodName : undefined,
       startQueue: run,
