@@ -119,7 +119,19 @@ export class BaseGenerator<
     return require('lodash-es') as typeof Lodash;
   }
 
-  appname!: string;
+  #appname?: string;
+  /**
+   * The name of the application, the `determineAppname()` value at its first read.
+   */
+  get appname(): string {
+    this.#appname ??= this.determineAppname();
+    return this.#appname;
+  }
+
+  set appname(appname: string) {
+    this.#appname = appname;
+  }
+
   args!: string[];
   /** Generator metadata, provided by the environment. */
   _meta!: GeneratorMeta;
@@ -129,8 +141,41 @@ export class BaseGenerator<
   _contextMap?: Map<string, any>;
   _sourceRoot!: string;
 
-  generatorConfig?: Storage<GeneratorConfigType>;
-  instanceConfig?: Storage<InstanceConfigType>;
+  #generatorConfig?: Storage<GeneratorConfigType>;
+  #instanceConfig?: Storage<InstanceConfigType>;
+  /** The instance of the generator: the one of the namespace, else the argument with `unique: 'argument'`. */
+  #instanceId?: string;
+
+  /**
+   * The storage of the generator in the config, `:<generator>`, created at its first read.
+   */
+  get generatorConfig(): Storage<GeneratorConfigType> | undefined {
+    if (!this.#generatorConfig && this._namespaceId?.generator) {
+      this.#generatorConfig = this.config.createStorage(`:${this._namespaceId.generator}`);
+    }
+
+    return this.#generatorConfig;
+  }
+
+  set generatorConfig(generatorConfig: Storage<GeneratorConfigType> | undefined) {
+    this.#generatorConfig = generatorConfig;
+  }
+
+  /**
+   * The storage of the instance in the storage of the generator, `#<instance>`, created at its first read.
+   */
+  get instanceConfig(): Storage<InstanceConfigType> | undefined {
+    if (!this.#instanceConfig && this.#instanceId) {
+      this.#instanceConfig = this.generatorConfig?.createStorage(`#${this.#instanceId}`);
+    }
+
+    return this.#instanceConfig;
+  }
+
+  set instanceConfig(instanceConfig: Storage<InstanceConfigType> | undefined) {
+    this.#instanceConfig = instanceConfig;
+  }
+
   _config?: Storage<ConfigType>;
   _packageJson?: Storage<PackageJson>;
 
@@ -168,6 +213,10 @@ export class BaseGenerator<
    */
   readonly #packageFeatures!: F;
   readonly #features!: F;
+  /** The features given by the `features` getter, until they change. */
+  #featuresCache?: F;
+  /** The `customFeatures` the cached features were merged with. */
+  #featuresCacheCustomFeatures?: F;
   readonly yoGeneratorVersion: string = packageJson.version!;
 
   /**
@@ -299,6 +348,7 @@ export class BaseGenerator<
     const instanceId =
       this._namespaceId?.instanceId ??
       (this.features.unique === 'argument' && this._args.length === 1 ? this._args[0] : undefined);
+    this.#instanceId = instanceId;
 
     const { unique, uniqueBy: givenUniqueBy } = this.features;
     if (unique && !givenUniqueBy) {
@@ -315,6 +365,7 @@ export class BaseGenerator<
       }
 
       this.#features.uniqueBy = uniqueBy;
+      this.#featuresCache = undefined;
     }
 
     if (!this.env) {
@@ -332,16 +383,6 @@ export class BaseGenerator<
     // this.log('foo');
     // this.log.error('bar');
     this.log = this.env.adapter.log;
-
-    this.appname = this.determineAppname();
-
-    // Create config for the generator and instance
-    if (this._namespaceId?.generator) {
-      this.generatorConfig = this.config.createStorage(`:${this._namespaceId.generator}`);
-      if (instanceId) {
-        this.instanceConfig = this.generatorConfig.createStorage(`#${instanceId}`);
-      }
-    }
 
     // The range of `engines['yeoman-environment']` of the package.json of the generator package overrides the required
     // version. Without the file of the generator, the lookup would find the package.json of the current folder.
@@ -363,6 +404,7 @@ export class BaseGenerator<
    */
   setFeatures(features: F) {
     Object.assign(this.#features, features);
+    this.#featuresCache = undefined;
   }
 
   /**
@@ -372,9 +414,16 @@ export class BaseGenerator<
    * `customFeatures`, a field of the class, is set after the constructor: the features read by the constructor
    * (`unique`, `disableInGeneratorOptionsSupport`, `customPriorities`) are the ones of the constructor over the ones of
    * the package.json.
+   * The same frozen object is given until `setFeatures()` or another `customFeatures` object changes the features.
    */
   get features(): F {
-    return Object.freeze({ ...this.#packageFeatures, ...this.customFeatures, ...this.#features });
+    const { customFeatures } = this;
+    if (!this.#featuresCache || this.#featuresCacheCustomFeatures !== customFeatures) {
+      this.#featuresCacheCustomFeatures = customFeatures;
+      this.#featuresCache = Object.freeze({ ...this.#packageFeatures, ...customFeatures, ...this.#features });
+    }
+
+    return this.#featuresCache;
   }
 
   /**
@@ -986,6 +1035,9 @@ export class BaseGenerator<
       this._packageJson = undefined;
       // Reset globalConfig, its path depends on destinationRoot when localConfigOnly is set
       this.#globalConfigStorage = undefined;
+      // Reset the storages of the generator and of the instance, children of the config
+      this.#generatorConfig = undefined;
+      this.#instanceConfig = undefined;
     }
 
     return this._destinationRoot || this.env.cwd;

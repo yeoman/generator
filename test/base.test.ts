@@ -198,6 +198,20 @@ describe('Base', () => {
     it('is set to the `determineAppname()` return value', () => {
       expect(dummy.appname).toBe(dummy.determineAppname());
     });
+
+    it('is determined at its first read', () => {
+      const generator = new Dummy([], { resolved: resolveddir, namespace: 'dummy', env });
+      const packageJsonPath = generator.destinationPath('package.json');
+      expect(env.sharedFs.existsInMemory(packageJsonPath)).toBe(false);
+
+      expect(generator.appname).toBe(generator.determineAppname());
+      expect(env.sharedFs.existsInMemory(packageJsonPath)).toBe(true);
+    });
+
+    it('can be set', () => {
+      dummy.appname = 'my app';
+      expect(dummy.appname).toBe('my app');
+    });
   });
 
   describe('#determineAppname()', () => {
@@ -2265,6 +2279,24 @@ describe('Base', () => {
       expect(gen.features.bar).toBe(true);
     });
 
+    it('should give the same frozen features until setFeatures() or customFeatures change them', () => {
+      class Dummy extends Base {
+        customFeatures = { custom: 'class' } as BaseFeatures;
+      }
+
+      const gen = new Dummy([], { env }, { foo: 'constructor' } as BaseFeatures);
+      const { features } = gen;
+      expect(Object.isFrozen(features)).toBe(true);
+      expect(gen.features).toBe(features);
+
+      gen.setFeatures({ set: 'setFeatures' } as BaseFeatures);
+      expect(gen.features).not.toBe(features);
+      expect(gen.features).toMatchObject({ foo: 'constructor', custom: 'class', set: 'setFeatures' });
+
+      gen.customFeatures = { custom: 'replaced' } as BaseFeatures;
+      expect(gen.features).toMatchObject({ foo: 'constructor', custom: 'replaced', set: 'setFeatures' });
+    });
+
     describe('yeoman.features of the package.json', () => {
       /** The meta the environment gives, with the package.json of the generator package. */
       const metaWith = (packageJson?: unknown) => ({
@@ -2480,6 +2512,29 @@ describe('Base', () => {
     it('should not create an instanceConfig from the arguments without unique argument', () => {
       const gen = new Base(['bar'], { namespace: 'foo:app', env });
       expect(gen.instanceConfig).toBeUndefined();
+    });
+
+    it('should create the generatorConfig and the instanceConfig at their first read', () => {
+      const gen = new Base([], { namespace: 'foo:app', namespaceId: 'foo:app#one', env }, { unique: 'argument' });
+      const configPath = gen.destinationPath('.yo-rc.json');
+      expect(env.sharedFs.existsInMemory(configPath)).toBe(false);
+
+      expect(gen.generatorConfig?.name).toMatch(/:app$/);
+      expect(gen.instanceConfig?.name).toMatch(/:app\.#one$/);
+      expect(env.sharedFs.existsInMemory(configPath)).toBe(true);
+    });
+
+    it('should create the generatorConfig and the instanceConfig of a changed destination root', () => {
+      const gen = new Base([], { namespace: 'foo:app', namespaceId: 'foo:app#one', env }, { unique: 'argument' });
+      const { generatorConfig, instanceConfig } = gen;
+      expect(generatorConfig?.path).toBe(gen.destinationPath('.yo-rc.json'));
+      expect(instanceConfig?.path).toBe(gen.destinationPath('.yo-rc.json'));
+
+      gen.destinationRoot(path.join(gen.destinationRoot(), 'other'));
+      expect(gen.config.path).toBe(gen.destinationPath('.yo-rc.json'));
+      expect(gen.generatorConfig?.path).toBe(gen.destinationPath('.yo-rc.json'));
+      expect(gen.instanceConfig?.path).toBe(gen.destinationPath('.yo-rc.json'));
+      expect(gen.instanceConfig?.name).toMatch(/:app\.#one$/);
     });
   });
 
