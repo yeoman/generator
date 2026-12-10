@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { cloneDeep, get, merge, set, defaults as setDefaults } from './object.js';
+import { cloneDeep, escapeKey, get, merge, set, defaults as setDefaults } from './object.js';
 import sortKeys from 'sort-keys';
 import type { Get } from 'type-fest';
 import type { MemFsEditor } from 'mem-fs-editor';
@@ -467,7 +467,8 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
   createStorage<StoredType extends Record<any, any>>(path: string): Storage<StoredType>;
   createStorage<const KeyPath extends string>(path: KeyPath): Storage<Get<StorageRecord, KeyPath>>;
   createStorage(path: string): Storage<any> {
-    const childName = this.name ? `${this.name}.${path}` : path;
+    // The name of a storage without lodashPath is a key, escaped in the path of its child.
+    const childName = this.name ? `${this.lodashPath ? this.name : escapeKey(this.name)}.${path}` : path;
     // A child of a subclass, like a storage of another format, is of the same class: a subclass keeps the
     // `(name, fs, configPath, options)` constructor or overrides createStorage.
     const StorageClass = this.constructor as new (

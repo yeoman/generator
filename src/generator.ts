@@ -22,6 +22,7 @@ import type {
 import type { ArgumentSpec, BaseFeatures, BaseOptions, CliOptionSpec, PathOptions } from './types.js';
 import type { PromptAnswers, PromptQuestion, PromptQuestions, QuestionRegistrationOptions } from './questions.js';
 import Storage, { type StorageOptions } from './util/storage.js';
+import { escapeKey } from './util/object.js';
 import { prefillQuestions, storeAnswers } from './util/prompt-suggestion.js';
 import { DESTINATION_ROOT_CHANGE_EVENT, requiredEnvironmentVersion } from './constants.js';
 import { FsMixin } from './actions/fs.js';
@@ -159,11 +160,11 @@ export class BaseGenerator<
   #instanceId?: string;
 
   /**
-   * The storage of the generator in the config, `:<generator>`, created at its first read.
+   * The storage of the generator in the config, created at its first read. Its key, `:<generator>`, keeps its dots.
    */
   get generatorConfig(): Storage<GeneratorConfigType> | undefined {
     if (!this.#generatorConfig && this._namespaceId?.generator) {
-      this.#generatorConfig = this.config.createStorage(`:${this._namespaceId.generator}`);
+      this.#generatorConfig = this.config.createStorage(escapeKey(`:${this._namespaceId.generator}`));
     }
 
     return this.#generatorConfig;
@@ -174,11 +175,12 @@ export class BaseGenerator<
   }
 
   /**
-   * The storage of the instance in the storage of the generator, `#<instance>`, created at its first read.
+   * The storage of the instance in the storage of the generator, created at its first read. Its key, `#<instance>`,
+   * keeps its dots.
    */
   get instanceConfig(): Storage<InstanceConfigType> | undefined {
     if (!this.#instanceConfig && this.#instanceId) {
-      this.#instanceConfig = this.generatorConfig?.createStorage(`#${this.#instanceId}`);
+      this.#instanceConfig = this.generatorConfig?.createStorage(escapeKey(`#${this.#instanceId}`));
     }
 
     return this.#instanceConfig;

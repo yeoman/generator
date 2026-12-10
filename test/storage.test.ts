@@ -444,6 +444,17 @@ describe('Storage', () => {
         expect(store.get(keyName).name).toBe('changed');
       });
     });
+    describe('of a storage named with a dot', () => {
+      it('should store the child under the name of the storage', () => {
+        const dottedStore = new Storage('generator-foo:1.2.3', editor, storePath);
+        dottedStore.createStorage('child').set('name', 'value');
+        expect(dottedStore.get('child')).toEqual({ name: 'value' });
+        expect(editor.readJSON(storePath)).toStrictEqual({
+          test: { foo: 'bar' },
+          'generator-foo:1.2.3': { child: { name: 'value' } },
+        });
+      });
+    });
   });
 
   describe('.constructor() with lodashPath', () => {
