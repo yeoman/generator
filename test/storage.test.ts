@@ -565,6 +565,16 @@ describe('Storage', () => {
         store.save();
         expect(editor.readJSON(storePath)).toMatchObject({ test: { nested: { a: 'a', b: 'b' } } });
       });
+
+      it('keeps its changes after a merge', () => {
+        const { nested } = proxy;
+        store.merge({ name: 'Yeoman!', nested: { c: 'c' } });
+        nested.b = 'b';
+        store.save();
+        expect(editor.readJSON(storePath)).toMatchObject({
+          test: { name: 'Yeoman!', nested: { a: 'a', b: 'b', c: 'c' } },
+        });
+      });
     });
 
     it('works with delete operator', () => {
@@ -600,6 +610,15 @@ describe('Storage', () => {
       expect(store._cachedStore === undefined).toBeTruthy();
       store.get('foo');
       expect(store._cachedStore === undefined).toBeTruthy();
+    });
+
+    it('creates children with the cache options', () => {
+      const store = new Storage('test', editor, storePath, { disableCache: true, disableCacheByFile: true });
+      const child = store.createStorage('child');
+      expect(child.disableCache).toBe(true);
+      expect(child.disableCacheByFile).toBe(true);
+      child.get('foo');
+      expect(child._cachedStore).toBeUndefined();
     });
 
     it('cleanups when the file changes', () => {
@@ -802,6 +821,25 @@ describe('Storage', () => {
   }
 }
 `);
+    });
+
+    it('keeps the objects read before a write', () => {
+      const object = store.get('object');
+      store.set('other', 'value');
+      expect(store.get('object')).toBe(object);
+
+      object.aa = 'between';
+      store.save();
+      const written = editor.readJSON(storePath) as any;
+      expect(Object.keys(written.test)).toEqual(['array', 'bar', 'foo', 'object', 'other']);
+      expect(Object.keys(written.test.object)).toEqual(['a', 'aa', 'b']);
+    });
+
+    it('creates sorted children', () => {
+      const child = store.createStorage('child');
+      child.set('z', 'last');
+      child.set('a', 'first');
+      expect(Object.keys((editor.readJSON(storePath) as any).test.child)).toEqual(['a', 'z']);
     });
   });
 
