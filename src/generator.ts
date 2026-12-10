@@ -64,9 +64,21 @@ const joinToRoot = (root: string, dest: string[]): string => {
 };
 
 /**
- * Whether `filepath` is the root itself or a descendant of it.
+ * Whether `filepath`, a path joined by `joinToRoot()`, is the root or starts with the root and a separator. A joined path
+ * is normalized, so it is then inside the root, found without resolving both. An empty root is the cwd, which a path
+ * starting with a separator is not always inside.
+ */
+const startsWithRoot = (root: string, filepath: string): boolean =>
+  filepath === root || (root !== '' && filepath.startsWith(root.endsWith(path.sep) ? root : `${root}${path.sep}`));
+
+/**
+ * Whether `filepath`, a path joined by `joinToRoot()`, is the root itself or a descendant of it.
  */
 const isInsideRoot = (root: string, filepath: string): boolean => {
+  if (startsWithRoot(root, filepath)) {
+    return true;
+  }
+
   const relative = path.relative(path.resolve(root), path.resolve(filepath));
   return relative === '' || (!relative.startsWith('..') && !path.isAbsolute(relative));
 };
@@ -1030,10 +1042,16 @@ export class BaseGenerator<
     const [dest, options] = splitPathArguments(args);
     const root = this.sourceRoot();
     const filepath = joinToRoot(root, dest);
-    if (!isInsideRoot(root, filepath)) {
-      // The per call option takes precedence over the features.
-      const allowed =
-        options?.allowOutsideRoot ?? (this.features.allowTemplatesOutsideRoot || this.#isPackageTemplate(filepath));
+    // A path that starts with the root is inside it: the option and the features, which allow a path outside the root,
+    // are read only for the other paths.
+    if (startsWithRoot(root, filepath)) {
+      return filepath;
+    }
+
+    // The per call option takes precedence over the features.
+    const allowOutsideRoot = options?.allowOutsideRoot ?? this.features.allowTemplatesOutsideRoot;
+    if (!allowOutsideRoot && !isInsideRoot(root, filepath)) {
+      const allowed = options?.allowOutsideRoot ?? this.#isPackageTemplate(filepath);
       if (!allowed) {
         throw new Error(
           `templatePath() resolved '${filepath}' outside the source root '${root}'. Pass a path inside the root, enable the 'allowTemplatesOutsideRoot' feature, enable the 'allowPackageTemplates' feature for a path inside the generator package, or pass the '{ allowOutsideRoot: true }' option.`,
@@ -1056,6 +1074,11 @@ export class BaseGenerator<
     const [dest, options] = splitPathArguments(args);
     const root = this.destinationRoot();
     const filepath = joinToRoot(root, dest);
+    // A path that starts with the root is inside it: the option and the feature are read only for the other paths.
+    if (startsWithRoot(root, filepath)) {
+      return filepath;
+    }
+
     if (!(options?.allowOutsideRoot ?? this.features.allowDestinationOutsideRoot) && !isInsideRoot(root, filepath)) {
       throw new Error(
         `destinationPath() resolved '${filepath}' outside the destination root '${root}'. Pass a path inside the root, enable the 'allowDestinationOutsideRoot' feature, or pass the '{ allowOutsideRoot: true }' option.`,
