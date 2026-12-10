@@ -941,7 +941,8 @@ export class BaseGenerator<
     }
 
     return this.createStorage<StoredType>('.yo-rc.json', {
-      transform: this.#features.configTransform,
+      // The features of the generator, customFeatures included once the constructor has returned.
+      transform: this.features.configTransform,
       ...options,
       name: rootName,
     });
@@ -958,7 +959,7 @@ export class BaseGenerator<
     const storeName = `${this.rootGeneratorName()}:${this.rootGeneratorVersion()}`;
     // The global storage lives outside the destination root by design.
     return this.createStorage(storePath, {
-      transform: this.#features.configTransform,
+      transform: this.features.configTransform,
       name: storeName,
       allowOutsideRoot: true,
     });
@@ -1008,7 +1009,7 @@ export class BaseGenerator<
    * The package root is the `packagePath` from the meta provided by the environment, when not provided the feature is ignored.
    */
   #isPackageTemplate(filepath: string): boolean {
-    if (!this.#features.allowPackageTemplates) {
+    if (!this.features.allowPackageTemplates) {
       return false;
     }
 
@@ -1032,7 +1033,7 @@ export class BaseGenerator<
     if (!isInsideRoot(root, filepath)) {
       // The per call option takes precedence over the features.
       const allowed =
-        options?.allowOutsideRoot ?? (this.#features.allowTemplatesOutsideRoot || this.#isPackageTemplate(filepath));
+        options?.allowOutsideRoot ?? (this.features.allowTemplatesOutsideRoot || this.#isPackageTemplate(filepath));
       if (!allowed) {
         throw new Error(
           `templatePath() resolved '${filepath}' outside the source root '${root}'. Pass a path inside the root, enable the 'allowTemplatesOutsideRoot' feature, enable the 'allowPackageTemplates' feature for a path inside the generator package, or pass the '{ allowOutsideRoot: true }' option.`,
@@ -1055,7 +1056,7 @@ export class BaseGenerator<
     const [dest, options] = splitPathArguments(args);
     const root = this.destinationRoot();
     const filepath = joinToRoot(root, dest);
-    if (!(options?.allowOutsideRoot ?? this.#features.allowDestinationOutsideRoot) && !isInsideRoot(root, filepath)) {
+    if (!(options?.allowOutsideRoot ?? this.features.allowDestinationOutsideRoot) && !isInsideRoot(root, filepath)) {
       throw new Error(
         `destinationPath() resolved '${filepath}' outside the destination root '${root}'. Pass a path inside the root, enable the 'allowDestinationOutsideRoot' feature, or pass the '{ allowOutsideRoot: true }' option.`,
       );
