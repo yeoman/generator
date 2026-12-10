@@ -304,10 +304,6 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    * @private
    */
   _persist(value: StorageRecord) {
-    if (this.sorted) {
-      value = sortKeys(value, { deep: true });
-    }
-
     let fullStore: StorageRecord;
     if (this.name) {
       fullStore = this.readContent();
@@ -320,13 +316,30 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
       fullStore = value;
     }
 
-    // What is written is the cache, so the objects read from this storage before the write, like a nested object of its
-    // proxy, are still the stored ones; it is kept for the contents written only.
+    // What is written is the cache, a sorted storage writing a sorted copy of it, so the objects read from this storage
+    // before the write, like a nested object of its proxy, are still the stored ones; it is kept for the contents written
+    // only.
     if (!this.disableCache) {
       this._cachedStore = fullStore;
     }
 
-    this.writeContent(fullStore);
+    this.writeContent(this.sorted ? this.#sortedStore(fullStore, value) : fullStore);
+  }
+
+  /**
+   * A copy of the store content with the values of this storage sorted, the store content a sorted storage writes.
+   */
+  #sortedStore(fullStore: StorageRecord, value: StorageRecord): StorageRecord {
+    const sortedValue = sortKeys(value, { deep: true });
+    if (!this.name) {
+      return sortedValue;
+    }
+
+    if (this.lodashPath) {
+      return set(cloneDeep(fullStore), this.name, sortedValue);
+    }
+
+    return { ...fullStore, [this.name]: sortedValue };
   }
 
   /**
@@ -438,8 +451,10 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    */
   merge(source: Partial<StorageRecord>): StorageRecord {
     assert.ok(typeof source === 'object', 'Storage `merge` method only accept objects');
-    const value = merge({} as StorageRecord, this._store, source);
-    this._persist(value);
+    // Merged into the store, so the objects read from this storage before the merge are still the stored ones.
+    const store = this._store;
+    merge(store, source);
+    this._persist(store);
     return this.getAll();
   }
 
@@ -461,7 +476,13 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
       configPath: string,
       options: StorageOptions,
     ) => Storage<any>;
-    return new StorageClass(childName, this.fs, this.path, { lodashPath: true, transform: this.transform });
+    return new StorageClass(childName, this.fs, this.path, {
+      lodashPath: true,
+      transform: this.transform,
+      sorted: this.sorted,
+      disableCache: this.disableCache,
+      disableCacheByFile: this.disableCacheByFile,
+    });
   }
 
   /**
