@@ -96,7 +96,9 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    */
   disableCacheByFile: boolean;
   sorted: boolean;
-  existed: boolean;
+  /** The contents of the storage file when the storage was created, for `existed`. */
+  #initialContents?: Buffer | null;
+  #existed?: boolean;
   _cachedStore?: StorageRecord;
   /**
    * The contents of the file the cached store was read or written with. mem-fs-editor gives a file new contents on
@@ -152,9 +154,26 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
     this.sorted = actualOptions.sorted ?? false;
     this.transform = actualOptions.transform;
 
-    // The cache is checked against the contents of the file when it is read, without a listener: a storage is created
-    // by generator, and a listener each made every change of the store call every storage.
-    this.existed = Object.keys(this._store).length > 0;
+    // The file is parsed at the first read, after the fields of a subclass are set: `existed` reads the contents the
+    // file has now. The cache is checked against the contents of the file when it is read, without a listener: a
+    // storage is created by generator, and a listener each made every change of the store call every storage.
+    this.#initialContents = this.fileContents;
+  }
+
+  /**
+   * Whether the store had values when the storage was created.
+   */
+  get existed(): boolean {
+    if (this.#existed === undefined) {
+      const contents = this.#initialContents;
+      this.#existed = Object.keys(this.#section(this.#toStore(contents ? contents.toString() : undefined))).length > 0;
+    }
+
+    return this.#existed;
+  }
+
+  set existed(existed: boolean) {
+    this.#existed = existed;
   }
 
   /**
@@ -209,12 +228,30 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    * @return the store content
    */
   readContent(): StorageRecord {
-    const content = this.fs.exists(this.path) ? this.parseContent(this.fs.read(this.path)!) : this.defaultContent();
+    return this.#toStore(this.fs.exists(this.path) ? this.fs.read(this.path)! : undefined);
+  }
+
+  /**
+   * The store content of contents of the storage file, the default content without a file.
+   */
+  #toStore(contents: string | undefined): StorageRecord {
+    const content = contents === undefined ? this.defaultContent() : this.parseContent(contents);
     if (!content || typeof content !== 'object' || Array.isArray(content)) {
       throw new Error(`${this.path} is not a valid Storage`);
     }
 
     return content;
+  }
+
+  /**
+   * The values of this storage in the store content: the store content, or its section of `name`.
+   */
+  #section(store: StorageRecord): StorageRecord {
+    if (!this.name) {
+      return store;
+    }
+
+    return ((this.lodashPath ? get(store, this.name) : store[this.name]) ?? {}) as StorageRecord;
   }
 
   /**
@@ -258,11 +295,7 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
       }
     }
 
-    if (!this.name) {
-      return store;
-    }
-
-    return ((this.lodashPath ? get(store, this.name) : store[this.name]) ?? {}) as StorageRecord;
+    return this.#section(store);
   }
 
   /**
