@@ -56,6 +56,12 @@ const toPath = (path: PropertyKey | readonly PropertyKey[], object?: unknown): P
 };
 
 /**
+ * A key as a part of a path: the key itself, or the key escaped as `["key"]` when it has a `.`, a `[` or a `]`.
+ */
+export const escapeKey = (key: string): string =>
+  /[.[\]]/.test(key) ? `["${key.replaceAll(/[\\"]/g, String.raw`\$&`)}"]` : key;
+
+/**
  * The value at a path of an object, like lodash `get`.
  */
 export const get = (object: unknown, path: PropertyKey | readonly PropertyKey[]): any => {

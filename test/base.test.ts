@@ -2638,6 +2638,13 @@ describe('Base', () => {
       expect(gen.instanceConfig?.path).toBe(gen.destinationPath('.yo-rc.json'));
       expect(gen.instanceConfig?.name).toMatch(/:app\.#one$/);
     });
+
+    it('should store the generatorConfig and the instanceConfig of names with a dot under these names', () => {
+      const gen = new Base(['my.instance'], { namespace: 'foo:my.app', env }, { unique: 'argument' });
+      gen.instanceConfig!.set('name', 'value');
+      expect(gen.config.get(':my.app')).toEqual({ '#my.instance': { name: 'value' } });
+      expect(gen.generatorConfig!.get('#my.instance')).toEqual({ name: 'value' });
+    });
   });
 
   describe('getTaskNames', () => {

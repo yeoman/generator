@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 /* eslint-disable unicorn/prefer-structured-clone */
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import * as lodash from 'lodash-es';
-import { cloneDeep, defaults, get, merge, set } from '../src/util/object.js';
+import { cloneDeep, defaults, escapeKey, get, merge, set } from '../src/util/object.js';
 
 const createObject = () => ({
   a: { b: [{ c: 1 }, { d: [2, 3] }], 'e.f': 'dotted', "g'h": 'quoted' },
@@ -87,6 +87,21 @@ describe('object helpers', () => {
     it('returns a value that is not an object, like lodash', () => {
       expect(set('string' as any, 'a', 1)).toEqual(lodash.set('string' as any, 'a', 1));
     });
+  });
+
+  describe('escapeKey()', () => {
+    it('keeps a key without a path character', () => {
+      expect(escapeKey(':app')).toBe(':app');
+      expect(escapeKey('#one')).toBe('#one');
+    });
+
+    for (const key of ['e.f', 'generator-foo:1.2.3', '#my.instance', 'a[0]', 'a]b', String.raw`quote"and\back.slash`]) {
+      it(`gives a path part of the key ${JSON.stringify(key)}`, () => {
+        const path = `parent.${escapeKey(key)}`;
+        expect(get({ parent: { [key]: 'value' } }, path)).toBe('value');
+        expect(set({}, path, 'value')).toEqual({ parent: { [key]: 'value' } });
+      });
+    }
   });
 
   describe('defaults()', () => {
