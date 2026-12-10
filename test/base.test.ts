@@ -2333,6 +2333,72 @@ describe('Base', () => {
         }
       });
     });
+
+    describe('read by the root checks and the config transform', () => {
+      const outsidePath = path.resolve('/outside/bar.js');
+      const packagePath = path.resolve('/package');
+      const resolved = path.join(packagePath, 'generators', 'app', 'index.js');
+      const sharedTemplate = path.join(packagePath, 'generators', 'shared', 'templates', 'bar.js');
+      const configTransform = (config: Record<string, any>) => ({ ...config, transformed: true });
+      // Without a generator in the namespace, the config is created after the constructor, when customFeatures is set.
+      const optionsWith = (meta: Record<string, unknown>, namespace = 'dummy') =>
+        ({ env, resolved, namespace, localConfigOnly: true, _meta: { namespace, packagePath, ...meta } }) as any;
+      const packageJsonWith = (features: BaseFeatures) => ({ getPackageJson: () => ({ yeoman: { features } }) });
+      const sources: Array<[source: string, create: (features: BaseFeatures) => Base]> = [
+        [
+          'customFeatures',
+          features => {
+            class Dummy extends Base {
+              customFeatures = features;
+            }
+
+            return new Dummy([], optionsWith({}));
+          },
+        ],
+        ['yeoman.features of the package.json', features => new Base([], optionsWith(packageJsonWith(features)))],
+      ];
+
+      for (const [source, create] of sources) {
+        describe(`from ${source}`, () => {
+          it('allows a template outside the source root with allowTemplatesOutsideRoot', () => {
+            expect(create({ allowTemplatesOutsideRoot: true }).templatePath(outsidePath)).toBe(outsidePath);
+          });
+
+          it('allows a destination outside the destination root with allowDestinationOutsideRoot', () => {
+            expect(create({ allowDestinationOutsideRoot: true }).destinationPath(outsidePath)).toBe(outsidePath);
+          });
+
+          it('allows a template of the generator package with allowPackageTemplates', () => {
+            expect(create({ allowPackageTemplates: true }).templatePath(sharedTemplate)).toBe(sharedTemplate);
+          });
+
+          it('transforms the config and the global config with configTransform', () => {
+            const generator = create({ configTransform });
+            expect(generator.config.getAll()).toMatchObject({ transformed: true });
+            expect(generator._globalConfig.getAll()).toMatchObject({ transformed: true });
+          });
+        });
+      }
+
+      it('transforms with the configTransform of the package.json the config created by the constructor', () => {
+        // The generator of the namespace creates the config in the constructor, for its generatorConfig.
+        const generator = new Base([], optionsWith(packageJsonWith({ configTransform }), 'dummy:app'));
+        expect(generator.config.getAll()).toMatchObject({ transformed: true });
+      });
+
+      it('are overridden by the features given to the constructor', () => {
+        class Dummy extends Base {
+          customFeatures = { allowDestinationOutsideRoot: true } as BaseFeatures;
+        }
+
+        const generator = new Dummy([], optionsWith(packageJsonWith({ allowTemplatesOutsideRoot: true })), {
+          allowTemplatesOutsideRoot: false,
+          allowDestinationOutsideRoot: false,
+        });
+        expect(() => generator.templatePath(outsidePath)).toThrow(/outside the source root/);
+        expect(() => generator.destinationPath(outsidePath)).toThrow(/outside the destination root/);
+      });
+    });
   });
 
   describe('#features', () => {
