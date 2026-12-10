@@ -75,6 +75,19 @@ describe('Storage', () => {
       expect(store.get('test')!.testFramework).toBe('mocha');
       expect(store.existed).toBeTruthy();
     });
+
+    it('existed tells whether the store had values when the storage was created', () => {
+      const store = new Storage('test', editor, storePath);
+      const child = store.createStorage('child');
+      store.set('foo', 'bar');
+      store.set('child', { foo: 'bar' });
+      expect(store.existed).toBe(false);
+      expect(child.existed).toBe(false);
+
+      expect(new Storage('test', editor, storePath).existed).toBe(true);
+      expect(new Storage('other', editor, storePath).existed).toBe(false);
+      expect(store.createStorage('child').existed).toBe(true);
+    });
   });
 
   it('a config path is required', () => {
@@ -741,11 +754,28 @@ describe('Storage', () => {
       const child = store.createStorage('child');
       expect(child).toBeInstanceOf(LinesStorage);
     });
+
+    it('reads its file after the fields of the subclass are set', () => {
+      class FieldParserStorage extends Storage {
+        parser = { parse: (contents: string) => JSON.parse(contents) };
+
+        parseContent(contents: string) {
+          return this.parser.parse(contents);
+        }
+      }
+
+      editor.write(storePath, '{ "a": 1 }');
+      const store = new FieldParserStorage(editor, storePath);
+      expect(store.existed).toBe(true);
+      expect(store.get('a')).toBe(1);
+    });
   });
 
-  it('throws on a storage file that is not valid JSON', () => {
+  it('throws on a storage file that is not valid JSON at its first read', () => {
     editor.write(storePath, '{ invalid');
-    expect(() => new Storage(editor, storePath)).toThrow(/Could not parse JSON in file: .*Detail:/);
+    const store = new Storage(editor, storePath);
+    expect(() => store.get('foo')).toThrow(/Could not parse JSON in file: .*Detail:/);
+    expect(() => store.existed).toThrow(/Could not parse JSON in file: .*Detail:/);
   });
 
   describe('non sorted store', () => {
