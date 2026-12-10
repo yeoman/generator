@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
-import { mkdirSync } from 'node:fs';
+import { existsSync, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { beforeEach, describe, exnode, expect, it } from 'expect-node';
 import { simpleGit } from 'simple-git';
@@ -33,6 +33,15 @@ describe('Base#user', () => {
       it('is the email used by git', async () => {
         expect(await user.git.email()).toBe('yo@yeoman.io');
       });
+    });
+
+    it('reads the config of the closest existing folder without creating the destination root', async () => {
+      const destinationRoot = path.resolve('missing', 'destination');
+      user.destinationRoot(destinationRoot);
+
+      expect(await user.git.name()).toBe('Yeoman');
+      expect(await user.git.email()).toBe('yo@yeoman.io');
+      expect(existsSync(path.resolve('missing'))).toBe(false);
     });
 
     describe('without a name and an email configured', () => {

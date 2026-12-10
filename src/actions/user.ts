@@ -1,10 +1,30 @@
-import { type SimpleGit } from 'simple-git';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { type SimpleGit, type SimpleGitOptions } from 'simple-git';
+
+type GitParent = {
+  destinationRoot(): string;
+  createSimpleGit(options?: Partial<SimpleGitOptions>): SimpleGit;
+};
 
 class GitUtil {
-  #parent: { get simpleGit(): SimpleGit };
+  #parent: GitParent;
 
-  constructor(parent: { get simpleGit(): SimpleGit }) {
+  constructor(parent: GitParent) {
     this.#parent = parent;
+  }
+
+  /**
+   * A simple-git of the destination root, or of its closest existing folder: reading the config does not create the
+   * destination root, and git finds the repository the destination root would be in.
+   */
+  #simpleGit(): SimpleGit {
+    let baseDir = this.#parent.destinationRoot();
+    while (!existsSync(baseDir) && path.dirname(baseDir) !== baseDir) {
+      baseDir = path.dirname(baseDir);
+    }
+
+    return this.#parent.createSimpleGit({ baseDir });
   }
 
   /**
@@ -13,7 +33,7 @@ class GitUtil {
    * @return {Promise<string>} configured git name or undefined
    */
   async name(): Promise<string | undefined> {
-    const { value } = await this.#parent.simpleGit.getConfig('user.name');
+    const { value } = await this.#simpleGit().getConfig('user.name');
     return value ?? undefined;
   }
 
@@ -23,7 +43,7 @@ class GitUtil {
    * @return {Promise<string>} configured git email or undefined
    */
   async email(): Promise<string | undefined> {
-    const { value } = await this.#parent.simpleGit.getConfig('user.email');
+    const { value } = await this.#simpleGit().getConfig('user.email');
     return value ?? undefined;
   }
 }

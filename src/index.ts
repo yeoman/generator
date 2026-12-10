@@ -42,12 +42,12 @@ export default class Generator<
   }
 
   createSimpleGit(options?: Partial<SimpleGitOptions>): SimpleGitWithConstants {
-    const baseDir = this.destinationPath();
+    const baseDir = options?.baseDir ?? this.destinationPath();
     if (!existsSync(baseDir)) {
       // simple-git requires an existing directory.
       mkdirSync(baseDir, { recursive: true });
     }
-    const git = simpleGit({ baseDir: this.destinationPath(), ...options }).env({
+    const git = simpleGit({ ...options, baseDir }).env({
       HOME: process.env.HOME,
       PATH: process.env.PATH,
       LANG: 'C',

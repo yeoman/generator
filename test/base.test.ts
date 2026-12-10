@@ -1459,6 +1459,17 @@ describe('Base', () => {
       await git.init();
       expect(fs.existsSync(path.join(destinationRoot, '.git'))).toBeTruthy();
     });
+
+    it('creates the baseDir option instead of the destination root', () => {
+      const destinationRoot = path.resolve('destination', 'not-created');
+      const baseDir = path.resolve('base-dir', 'not-created');
+      dummy.destinationRoot(destinationRoot);
+
+      dummy.createSimpleGit({ baseDir });
+
+      expect(fs.existsSync(baseDir)).toBe(true);
+      expect(fs.existsSync(destinationRoot)).toBe(false);
+    });
   });
 
   describe('#destinationPath()', () => {
