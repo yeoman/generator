@@ -747,7 +747,7 @@ export abstract class TasksMixin {
       options = {};
     }
 
-    const { priorityToQueue, ...pipelineOptions } = options!;
+    const { priorityToQueue, ...pipelineOptions } = options ?? {};
     const getQueueForPriority = (priority: string): string => {
       const found = this._queues[priority];
       if (!found) {
