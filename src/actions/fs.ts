@@ -1,5 +1,6 @@
 /* eslint max-params: [1, 6] */
 import assert from 'node:assert';
+import { resolve as pathResolve } from 'node:path';
 import chalk from 'chalk';
 import { type MemFsEditor } from 'mem-fs-editor';
 import type { BaseGenerator } from '../generator.js';
@@ -202,11 +203,17 @@ export class FsMixin {
   ): ReturnType<MemFsEditor['copy']> {
     const [from, to, options, ...remaining] = args;
     const [pathOptions, copyOptions] = splitPathOptions(options);
+    const fromBasePath = this.templatePath();
+    // The templates are checked like the ones of copyTemplateAsync, resolved against `fromBasePath` as mem-fs-editor
+    // resolves them, globs included.
+    for (const filepath of [from].flat()) {
+      this.templatePath(pathResolve(copyOptions?.fromBasePath ?? fromBasePath, filepath), pathOptions);
+    }
 
     return this.fs.copy(
       from,
       this.destinationPath(to, pathOptions),
-      withEditorMetadata(this, { fromBasePath: this.templatePath(), ...copyOptions }),
+      withEditorMetadata(this, { fromBasePath, ...copyOptions }),
       ...remaining,
     );
   }
