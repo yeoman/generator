@@ -1,5 +1,32 @@
 # Changelog
 
+## [10.4.0](https://github.com/yeoman/generator/compare/v10.3.1...v10.4.0) (2026-12-11)
+
+
+### Features
+
+* add the features file, the `#yeoman-features` import of the package.json ([#1925](https://github.com/yeoman/generator/issues/1925)) ([b398ab4](https://github.com/yeoman/generator/commit/b398ab497b86172e704e74e88f513bbf1540a677))
+* read the default features of a generator from yeoman.features of its package.json ([#1907](https://github.com/yeoman/generator/issues/1907)) ([ff564d2](https://github.com/yeoman/generator/commit/ff564d2dac892f321602d1c0cc24222707fd25cd))
+
+
+### Bug Fixes
+
+* apply the root and config transform features of customFeatures and of the package.json ([#1909](https://github.com/yeoman/generator/issues/1909)) ([e40ca9a](https://github.com/yeoman/generator/commit/e40ca9a7c412848ee9bb2c7b5507fe650d3da553))
+* check the source root of the templates of copyTemplate() ([#1917](https://github.com/yeoman/generator/issues/1917)) ([ab8b5c3](https://github.com/yeoman/generator/commit/ab8b5c361d6a9d49316864569dbf66ff57681b8a))
+* do not change the questions given to prompt() ([#1912](https://github.com/yeoman/generator/issues/1912)) ([e036a53](https://github.com/yeoman/generator/commit/e036a5395515ed84b049037964a98505d8dde76e))
+* keep the dots of the names of storages, generators and instances in their keys ([#1916](https://github.com/yeoman/generator/issues/1916)) ([510ac60](https://github.com/yeoman/generator/commit/510ac60fa432b4ad9587f23dc0b1eefebc3996dc))
+* keep the objects read from a storage through merge() and the writes of a sorted storage ([#1915](https://github.com/yeoman/generator/issues/1915)) ([fff7db1](https://github.com/yeoman/generator/commit/fff7db1ce469296c8aaec7e41686e5f3b6ce6fd0))
+* parse the storage file at the first read, after the fields of a subclass are set ([#1914](https://github.com/yeoman/generator/issues/1914)) ([a8e8d62](https://github.com/yeoman/generator/commit/a8e8d6276020d079fdbe22f194869f0e2086552a))
+* queue a transform stream with undefined options ([#1919](https://github.com/yeoman/generator/issues/1919)) ([5f891e7](https://github.com/yeoman/generator/commit/5f891e784b85fc97cd1a74ca87460132c808ff01))
+* resolve a relative destinationRoot and sourceRoot against the cwd of the environment ([#1913](https://github.com/yeoman/generator/issues/1913)) ([f020e91](https://github.com/yeoman/generator/commit/f020e9146d6c37b4cb73e0f2fec9045ef8c8b253))
+
+
+### Performance Improvements
+
+* check that a joined path is inside the root without resolving it or reading the features ([#1920](https://github.com/yeoman/generator/issues/1920)) ([15db2c0](https://github.com/yeoman/generator/commit/15db2c076a80ced6b5e88c33ca14bf607b102d08))
+* create appname and the configs of the generator at their first read, and cache the features ([#1910](https://github.com/yeoman/generator/issues/1910)) ([b54666a](https://github.com/yeoman/generator/commit/b54666af74004440fb788405686b17d1a1d2698f))
+* read the task sources once per queueOwnTasks() ([#1911](https://github.com/yeoman/generator/issues/1911)) ([c6750c3](https://github.com/yeoman/generator/commit/c6750c37053f9c2e58713abbeba4d5b33b2f5577))
+
 ## [10.3.1](https://github.com/yeoman/generator/compare/v10.3.0...v10.3.1) (2026-11-16)
 
 ### Bug Fixes
