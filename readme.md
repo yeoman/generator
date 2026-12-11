@@ -43,7 +43,33 @@ The default features of every generator of a package can be declared in its `pac
 
 The `package.json` is read with the `getPackageJson()` of the generator meta, given by the environment, so these defaults apply to generators instantiated by an environment from a package. Each feature given to the constructor or to `setFeatures()` overrides the same feature of `customFeatures`, which overrides the same feature of `yeoman.features`. `customFeatures`, a field of the class, is set after the constructor, so the features the constructor reads (`unique`, `disableInGeneratorOptionsSupport`, `customPriorities`) are overridden only by the features given to the constructor. Only features with JSON values can be declared in the `package.json`, and `uniqueBy`, which identifies a generator, is ignored there.
 
+The features are the ones of the package of the generator run, the one the environment registered it from. The package of an intermediate class is not read: when the generator extends a class of another package, the `yeoman.features` that package declares don't apply, and the generator package declares them itself.
+
 yeoman-environment gives the meta with `getPackageJson()` to the generators since 6.2.0. An older environment does not, and the generators run without the features of the `package.json`. A package using `yeoman.features` should require that version in `engines`.
+
+### Features file (experimental)
+
+A feature which is not JSON, as a function or an object with methods, is given by the features file of the package: the module its `package.json` declares as the `#yeoman-features` import.
+
+```json
+{
+  "imports": { "#yeoman-features": "./features.js" }
+}
+```
+
+```js
+export default generator => ({
+  unique: 'namespace',
+});
+```
+
+- The default export is the features, or a function called with the generator being constructed, returning them.
+- With a features file, `yeoman.features` of the `package.json` is ignored: the package declares its features in one place. The features of the file are overridden as the ones of `yeoman.features` are, and `uniqueBy` is ignored there too.
+- The file is loaded from the generator file with `require()` by the constructor: an ES module is loaded as Node.js requires one, so without top-level await.
+- The `package.json` is the one of the generator meta, as for `yeoman.features`: without it the file is not loaded.
+- Only the features file of the package of the generator run is loaded, as for `yeoman.features`: the one of the package of an intermediate class, a class of another package the generator extends, is not imported. The generator package imports it in its own features file to reuse it.
+
+The features file is experimental and may change in a minor version.
 
 ### Environment version
 
