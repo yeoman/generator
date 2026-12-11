@@ -7,5 +7,5 @@ export default defineConfig({
   compatibility: 'vitest',
   workers: true,
   forbidOnly: true,
-  coverage: { include: ['src/**/*.ts'] },
+  coverage: { include: ['src/**/*.ts'], lines: 100, branches: 100, functions: 100 },
 });

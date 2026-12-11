@@ -160,16 +160,12 @@ describe('generators.Base (actions/fs)', () => {
       let returnValue: string | undefined;
       let expectedReturn: string | undefined;
       let firstArgumentHandler: ReturnType<typeof exnode.fn> | undefined;
-      let secondArgumentHandler: ReturnType<typeof exnode.fn>;
 
       beforeEach(async () => {
         returnValue = await (base[operation.name] as any)(passedArg1, passedArg2, passedArg3, passedArg4);
 
         expectedReturn = operation.returnsUndefined ? undefined : returns[operation.dest];
         firstArgumentHandler = operation.first ? (base[operation.first] as ReturnType<typeof exnode.fn>) : undefined;
-        if (operation.second !== undefined && operation.second !== null) {
-          secondArgumentHandler = base[operation.second] as ReturnType<typeof exnode.fn>;
-        }
       });
 
       it('exists on the generator', () => {
@@ -183,19 +179,6 @@ describe('generators.Base (actions/fs)', () => {
       it('handles the first parameter', () => {
         if (firstArgumentHandler) {
           expect(firstArgumentHandler.mock.calls[0][0]).toBe(passedArg1);
-        }
-      });
-
-      it.skip('handles the second parameter', () => {
-        if (operation.second && operation.first === operation.second) {
-          expect(secondArgumentHandler).toHaveBeenCalledTimes(2);
-          expect(secondArgumentHandler.mock.calls[1][0]).toMatch(passedArg2);
-        } else if (operation.second) {
-          expect(secondArgumentHandler).toHaveBeenCalledTimes(1);
-          expect(secondArgumentHandler.mock.calls[0][0]).toMatch(passedArg2);
-          if (firstArgumentHandler) {
-            expect(firstArgumentHandler).toHaveBeenCalledTimes(1);
-          }
         }
       });
 
@@ -213,11 +196,7 @@ describe('generators.Base (actions/fs)', () => {
           expect(call[1]).toMatch(passedArg2);
         }
 
-        if (operation.dest === 'copy' || operation.dest === 'move') {
-          expect(call[2]).toMatchObject(passedArg3);
-        } else {
-          expect(call[2]).toMatchObject(passedArg3);
-        }
+        expect(call[2]).toMatchObject(passedArg3);
         expect(call[3].foo).toMatch(passedArg4.foo);
         if (operation.fromBasePath) {
           expect(call[2].fromBasePath).toMatch(baseReturns[operation.fromBasePath]);
@@ -280,6 +259,13 @@ describe('generators.Base (actions/fs)', () => {
         const [call] = (base.fs.copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
         expect(call[3].metadata).toEqual({ foo: 'bar', other: true });
         expect(call[3].transformOptions.context).toBe(base);
+      });
+
+      it('writeDestination passes the stat of the deprecated signature with the generator metadata', () => {
+        const stat = { isFile: () => true };
+        base.writeDestination('file', 'content', stat as any);
+        const [call] = (base.fs.write as ReturnType<typeof exnode.fn>).mock.calls;
+        expect(call[2]).toEqual({ stat, metadata: editorMetadata });
       });
     });
   });
@@ -401,6 +387,8 @@ describe('generators.Base (actions/fs)', () => {
       writeFileSync(path.join(root, 'templates', 'data.txt'), '<%= name %>');
       writeFileSync(path.join(root, 'templates', 'context.txt'), '<%= this.foo %>');
       writeFileSync(path.join(root, 'templates', 'method.txt'), "<%= this.destinationPath('file') %>");
+      writeFileSync(path.join(root, 'templates', 'tag.txt'), '<%= Object.prototype.toString.call(this) %>');
+      writeFileSync(path.join(root, 'templates', 'configs.txt'), '<%= name %> <%= generator %> <%= instance %>');
     });
 
     afterAll(() => {
@@ -481,10 +469,73 @@ describe('generators.Base (actions/fs)', () => {
       await expect(generator.renderTemplateAsync('context.txt', 'async.txt', {})).rejects.toThrow(message);
     });
 
+    it("lets a template read a symbol of this with 'throw'", () => {
+      const generator = createGenerator({ templateContext: 'throw' });
+      generator.renderTemplate('tag.txt', 'tag.txt', {});
+      expect(generator.readDestination('tag.txt')).toBe('[object Object]');
+    });
+
+    it("warns on the console with 'warn' when the generator has no log", () => {
+      const generator = createGenerator({ templateContext: 'warn' });
+      (generator as any).log = undefined;
+      const warn = exnode.spyOn(console, 'warn').mockImplementation(() => {});
+      try {
+        generator.renderTemplate('context.txt', 'sync.txt', {});
+        expect(generator.readDestination('sync.txt')).toBe('from-generator');
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(warn.mock.calls[0][0]).toMatch(/Template .*context\.txt reads this\.foo/);
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
     it('uses a context passed in transformOptions', () => {
       const generator = createGenerator({ templateContext: 'throw' });
       generator.renderTemplate('context.txt', 'sync.txt', {}, { transformOptions: { context: { foo: 'explicit' } } });
       expect(generator.readDestination('sync.txt')).toBe('explicit');
+    });
+
+    it('takes the ejs options then the copy options of the deprecated signature', async () => {
+      const generator = createGenerator({ templateContext: 'throw' });
+      const ejsOptions = { context: { foo: 'explicit' } };
+      generator.renderTemplate('context.txt', 'sync.txt', {}, ejsOptions as any);
+      await generator.renderTemplateAsync('context.txt', 'async.txt', {}, ejsOptions as any);
+      const renderTemplate = generator.renderTemplate as (...args: unknown[]) => void;
+      const renderTemplateAsync = generator.renderTemplateAsync as (...args: unknown[]) => Promise<void>;
+      const copyOptions = { metadata: { foo: 'bar' } };
+      renderTemplate.call(generator, 'data.txt', 'compat-sync.txt', { name: 'sync' }, {}, copyOptions);
+      await renderTemplateAsync.call(generator, 'data.txt', 'compat-async.txt', { name: 'async' }, {}, copyOptions);
+      expect(generator.readDestination('sync.txt')).toBe('explicit');
+      expect(generator.readDestination('async.txt')).toBe('explicit');
+      expect(generator.readDestination('compat-sync.txt')).toBe('sync');
+      expect(generator.readDestination('compat-async.txt')).toBe('async');
+    });
+
+    describe('without template data', () => {
+      it('renders the config, the generator config and the instance config', async () => {
+        const generator = new Base({ env: createEnv(), namespace: 'dummy:app', namespaceId: 'dummy:app#one' });
+        generator.sourceRoot(path.join(root, 'templates'));
+        generator.destinationRoot(path.join(root, 'destination'));
+        generator.config.set({ name: 'config', generator: 'config', instance: 'config' });
+        generator.generatorConfig!.set({ generator: 'generator', instance: 'generator' });
+        generator.instanceConfig!.set({ instance: 'instance' });
+        generator.renderTemplate('configs.txt', 'sync.txt');
+        await generator.renderTemplateAsync('configs.txt', 'async.txt');
+        generator.renderTemplates([{ source: 'configs.txt', destination: 'many.txt' }]);
+        await generator.renderTemplatesAsync([{ source: 'configs.txt', destination: 'many-async.txt' }]);
+        for (const file of ['sync.txt', 'async.txt', 'many.txt', 'many-async.txt']) {
+          expect(generator.readDestination(file)).toBe('config generator instance');
+        }
+      });
+
+      it('renders the config at a path given as the template data', async () => {
+        const generator = createGenerator();
+        generator.config.set({ name: 'root', nested: { name: 'nested' } });
+        generator.renderTemplates([{ source: 'data.txt', destination: 'many.txt' }], 'nested');
+        await generator.renderTemplatesAsync([{ source: 'data.txt', destination: 'many-async.txt' }], 'nested');
+        expect(generator.readDestination('many.txt')).toBe('nested');
+        expect(generator.readDestination('many-async.txt')).toBe('nested');
+      });
     });
   });
 
@@ -501,6 +552,7 @@ describe('generators.Base (actions/fs)', () => {
       root = mkdtempSync(path.join(os.tmpdir(), 'yeoman-copy-template-'));
       mkdirSync(path.join(root, 'templates'), { recursive: true });
       writeFileSync(path.join(root, 'templates', 'inside.txt'), 'inside');
+      writeFileSync(path.join(root, 'templates', 'second.txt'), 'second');
       writeFileSync(path.join(root, 'outside.txt'), 'outside');
     });
 
@@ -525,6 +577,13 @@ describe('generators.Base (actions/fs)', () => {
       expect(generator.existsDestination('outside.txt')).toBe(false);
     });
 
+    it('copies a list of templates inside the source root with copyTemplateAsync', async () => {
+      const generator = createGenerator();
+      await generator.copyTemplateAsync(['inside.txt', 'second.txt'], 'files');
+      expect(generator.readDestination('files/inside.txt')).toBe('inside');
+      expect(generator.readDestination('files/second.txt')).toBe('second');
+    });
+
     it('copies a template outside the source root with allowOutsideRoot', () => {
       const generator = createGenerator();
       generator.copyTemplate('../outside.txt', 'outside.txt', { allowOutsideRoot: true });
@@ -532,355 +591,124 @@ describe('generators.Base (actions/fs)', () => {
     });
   });
 
-  describe('#renderTemplate', () => {
-    const getAllReturn = {};
-    const getPathReturn = { foo: 'bar' };
+  for (const [name, dest] of [
+    ['renderTemplate', 'copyTpl'],
+    ['renderTemplateAsync', 'copyTplAsync'],
+  ] as const) {
+    describe(`#${name}`, () => {
+      const getAllReturn = {};
+      const getPathReturn = { foo: 'bar' };
+      let copyTpl: ReturnType<typeof exnode.fn>;
 
-    beforeEach(() => {
-      exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
-      exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
-      exnode.spyOn(gen.config, 'getAll').mockReturnValue(getAllReturn);
-      exnode.spyOn(gen.config, 'getPath').mockReturnValue(getPathReturn);
+      beforeEach(() => {
+        exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
+        exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
+        exnode.spyOn(gen.config, 'getAll').mockReturnValue(getAllReturn);
+        exnode.spyOn(gen.config, 'getPath').mockReturnValue(getPathReturn);
+        copyTpl = exnode.spyOn(gen.fs, dest).mockReturnValue(undefined as any) as ReturnType<typeof exnode.fn>;
+      });
 
-      for (const op of ['copyTpl'] as const) {
-        const returnValue = randomString();
-        // @ts-expect-error testing only
-        exnode.spyOn(gen.fs, op).mockReturnValue(returnValue);
-        returns[op] = returnValue;
-      }
+      afterEach(() => {
+        exnode.restoreAllMocks();
+      });
+
+      it('gets default data from config', async () => {
+        await gen[name]('a', 'b');
+        expect(copyTpl).toHaveBeenCalledTimes(1);
+        expect(copyTpl.mock.calls[0][ARG_DATA]).toBe(getAllReturn);
+      });
+
+      it('gets data with path from config', async () => {
+        await gen[name]('a', 'b', 'test');
+        expect(copyTpl).toHaveBeenCalledTimes(1);
+        expect(copyTpl.mock.calls[0][ARG_DATA]).toBe(getPathReturn);
+      });
+
+      it('concatenates source and destination', async () => {
+        const source = ['a', 'b'];
+        const destination = ['b', 'a'];
+        const data = {};
+
+        await gen[name](source, destination, data);
+
+        expect(copyTpl).toHaveBeenCalledTimes(1);
+        const [firstCall] = copyTpl.mock.calls;
+        expect(firstCall[ARG_FROM]).toBe(path.join(...source));
+        expect(firstCall[ARG_TO]).toBe(path.join(...destination));
+        expect(firstCall[ARG_DATA]).toBe(data);
+      });
     });
+  }
 
-    afterEach(() => {
-      exnode.restoreAllMocks();
-    });
+  for (const [name, dest] of [
+    ['renderTemplates', 'copyTpl'],
+    ['renderTemplatesAsync', 'copyTplAsync'],
+  ] as const) {
+    describe(`#${name}`, () => {
+      let copyTpl: ReturnType<typeof exnode.fn>;
 
-    it('gets default data from config', () => {
-      gen.renderTemplate('a', 'b');
-      const { copyTpl } = gen.fs;
+      beforeEach(() => {
+        exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
+        exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
+        copyTpl = exnode.spyOn(gen.fs, dest).mockReturnValue(undefined as any) as ReturnType<typeof exnode.fn>;
+      });
 
-      expect(copyTpl).toHaveBeenCalledTimes(1);
-      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_DATA]).toBe(getAllReturn);
-    });
+      afterEach(() => {
+        exnode.restoreAllMocks();
+      });
 
-    it('gets data with path from config', () => {
-      gen.renderTemplate('a', 'b', 'test');
-      const { copyTpl } = gen.fs;
+      it('handles more than 1 template', async () => {
+        const data = {};
+        const copyOptions = {};
 
-      expect(copyTpl).toHaveBeenCalledTimes(1);
-      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_DATA]).toBe(getPathReturn);
-    });
+        await gen[name]([{ source: 'foo' }, { source: 'bar', destination: 'bar2', copyOptions }], data);
 
-    it('concatenates source and destination', () => {
-      const source = ['a', 'b'];
-      const destination = ['b', 'a'];
-      const data = {};
+        expect(copyTpl).toHaveBeenCalledTimes(2);
+        const [firstCall, secondCall] = copyTpl.mock.calls;
+        expect(firstCall[ARG_FROM]).toBe('foo');
+        expect(firstCall[ARG_TO]).toBe('foo');
+        expect(firstCall[ARG_DATA]).toBe(data);
+        expect(secondCall[ARG_FROM]).toBe('bar');
+        expect(secondCall[ARG_TO]).toBe('bar2');
+        expect(secondCall[ARG_DATA]).toBe(data);
+        expect(secondCall[ARG_COPYSETTINGS]).toMatchObject({ ...copyOptions, fromBasePath: expect.any(String) });
+      });
 
-      gen.renderTemplate(source, destination, data);
-      const { copyTpl } = gen.fs;
+      it('skips templates based on when callback', async () => {
+        const data = {};
 
-      expect(copyTpl).toHaveBeenCalledTimes(1);
-      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_FROM]).toBe(path.join(...source));
-      expect(firsCall[ARG_TO]).toBe(path.join(...destination));
-      expect(firsCall[ARG_DATA]).toBe(data);
-    });
-  });
+        await gen[name]([{ source: 'foo' }, { source: 'bar', when: () => false, destination: 'bar2' }], data);
 
-  describe('#renderTemplateAsync', () => {
-    const getAllReturn = {};
-    const getPathReturn = { foo: 'bar' };
+        expect(copyTpl).toHaveBeenCalledTimes(1);
+        const [firstCall] = copyTpl.mock.calls;
+        expect(firstCall[ARG_FROM]).toBe('foo');
+        expect(firstCall[ARG_TO]).toBe('foo');
+        expect(firstCall[ARG_DATA]).toBe(data);
+      });
 
-    beforeEach(() => {
-      exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
-      exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
-      exnode.spyOn(gen.config, 'getAll').mockReturnValue(getAllReturn);
-      exnode.spyOn(gen.config, 'getPath').mockReturnValue(getPathReturn);
+      it('passes the data to when callback', async () => {
+        const templateData: TemplateData = {};
+        let receivedData: TemplateData | undefined;
 
-      for (const op of ['copyTplAsync'] as const) {
-        const returnValue = randomString();
-        // @ts-expect-error testing only
-        exnode.spyOn(gen.fs, op).mockReturnValue(returnValue);
-        returns[op] = returnValue;
-      }
-    });
-
-    afterEach(() => {
-      exnode.restoreAllMocks();
-    });
-
-    it('gets default data from config', () => {
-      gen.renderTemplateAsync('a', 'b');
-      const { copyTplAsync } = gen.fs;
-
-      expect(copyTplAsync).toHaveBeenCalledTimes(1);
-      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_DATA]).toBe(getAllReturn);
-    });
-
-    it('gets data with path from config', async () => {
-      await gen.renderTemplateAsync('a', 'b', 'test');
-      const { copyTplAsync } = gen.fs;
-
-      expect(copyTplAsync).toHaveBeenCalledTimes(1);
-      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_DATA]).toBe(getPathReturn);
-    });
-
-    it('concatenates source and destination', () => {
-      const source = ['a', 'b'];
-      const destination = ['b', 'a'];
-      const data = {};
-
-      gen.renderTemplateAsync(source, destination, data);
-      const { copyTplAsync } = gen.fs;
-
-      expect(copyTplAsync).toHaveBeenCalledTimes(1);
-      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_FROM]).toBe(path.join(...source));
-      expect(firsCall[ARG_TO]).toBe(path.join(...destination));
-      expect(firsCall[ARG_DATA]).toBe(data);
-    });
-  });
-
-  describe('#renderTemplates', () => {
-    beforeEach(() => {
-      exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
-      exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
-
-      for (const op of ['copyTpl'] as const) {
-        const returnValue = randomString();
-        // @ts-expect-error testing only
-        exnode.spyOn(gen.fs, op).mockReturnValue(returnValue);
-        returns[op] = returnValue;
-      }
-    });
-
-    afterEach(() => {
-      exnode.restoreAllMocks();
-    });
-
-    it('handles 1 template', () => {
-      const passedArg1 = 'foo';
-      const data = {};
-      gen.renderTemplates([{ source: passedArg1 }], data);
-
-      const { copyTpl } = gen.fs;
-      expect(copyTpl).toHaveBeenCalledTimes(1);
-
-      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_FROM]).toBe(passedArg1);
-      expect(firsCall[ARG_TO]).toBe(passedArg1);
-      expect(firsCall[ARG_DATA]).toBe(data);
-    });
-
-    it('handles more than 1 template', () => {
-      const passedArg1 = 'foo';
-      const secondCallArg1 = 'bar';
-      const secondCallArg2 = 'bar2';
-      const data = {};
-      const copyOptions = {};
-
-      gen.renderTemplates(
-        [
-          { source: passedArg1 },
-          {
-            source: secondCallArg1,
-            destination: secondCallArg2,
-            copyOptions,
-          },
-        ],
-        data,
-      );
-
-      const { copyTpl } = gen.fs;
-      expect(copyTpl).toHaveBeenCalledTimes(2);
-
-      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_FROM]).toBe(passedArg1);
-      expect(firsCall[ARG_TO]).toBe(passedArg1);
-      expect(firsCall[ARG_DATA]).toBe(data);
-
-      const [, secondCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(secondCall[ARG_FROM]).toBe(secondCallArg1);
-      expect(secondCall[ARG_TO]).toBe(secondCallArg2);
-      expect(secondCall[ARG_DATA]).toBe(data);
-      expect(secondCall[ARG_COPYSETTINGS]).toMatchObject({ ...copyOptions, fromBasePath: expect.any(String) });
-    });
-
-    it('skips templates based on when callback', () => {
-      const passedArg1 = 'foo';
-      const secondCallArg1 = 'bar';
-      const secondCallArg2 = 'bar2';
-      const data = {};
-      const copyOptions = {};
-
-      gen.renderTemplates(
-        [
-          { source: passedArg1 },
-          {
-            source: secondCallArg1,
-            when: () => false,
-            destination: secondCallArg2,
-            copyOptions,
-          },
-        ],
-        data,
-      );
-
-      const { copyTpl } = gen.fs;
-      expect(copyTpl).toHaveBeenCalledTimes(1);
-
-      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_FROM]).toBe(passedArg1);
-      expect(firsCall[ARG_TO]).toBe(passedArg1);
-      expect(firsCall[ARG_DATA]).toBe(data);
-    });
-
-    it('passes the data to when callback', () => {
-      const passedArg1 = 'foo';
-      const templateData: TemplateData = {};
-      let receivedData: TemplateData = { name: 'original value' }; // Set this to something so TypeScript doesn't complain that it is used before set
-
-      gen.renderTemplates(
-        [
-          {
-            source: passedArg1,
-            when(data: TemplateData) {
-              receivedData = data;
-              return false;
+        await gen[name](
+          [
+            {
+              source: 'foo',
+              when(data: TemplateData) {
+                receivedData = data;
+                return false;
+              },
             },
-          },
-        ],
-        templateData,
-      );
+          ],
+          templateData,
+        );
 
-      const { copyTpl } = gen.fs;
-      expect(copyTpl).toHaveBeenCalledTimes(0);
-
-      expect(receivedData).toBe(templateData);
+        expect(copyTpl).not.toHaveBeenCalled();
+        expect(receivedData).toBe(templateData);
+      });
     });
-  });
+  }
 
-  describe('#renderTemplatesAsync', () => {
-    beforeEach(() => {
-      exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
-      exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
-
-      for (const op of ['copyTplAsync'] as const) {
-        const returnValue = randomString();
-        // @ts-expect-error testing only
-        exnode.spyOn(gen.fs, op).mockReturnValue(returnValue);
-        returns[op] = returnValue;
-      }
-    });
-
-    afterEach(() => {
-      exnode.restoreAllMocks();
-    });
-
-    it('handles 1 template', () => {
-      const passedArg1 = 'foo';
-      const data = {};
-      gen.renderTemplatesAsync([{ source: passedArg1 }], data);
-
-      const { copyTplAsync } = gen.fs;
-      expect(copyTplAsync).toHaveBeenCalledTimes(1);
-
-      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_FROM]).toBe(passedArg1);
-      expect(firsCall[ARG_TO]).toBe(passedArg1);
-      expect(firsCall[ARG_DATA]).toBe(data);
-    });
-
-    it('handles more than 1 template', () => {
-      const passedArg1 = 'foo';
-      const secondCallArg1 = 'bar';
-      const secondCallArg2 = 'bar2';
-      const data = {};
-      const copyOptions = {};
-
-      gen.renderTemplatesAsync(
-        [
-          { source: passedArg1 },
-          {
-            source: secondCallArg1,
-            destination: secondCallArg2,
-            copyOptions,
-          },
-        ],
-        data,
-      );
-
-      const { copyTplAsync } = gen.fs;
-      expect(copyTplAsync).toHaveBeenCalledTimes(2);
-
-      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_FROM]).toBe(passedArg1);
-      expect(firsCall[ARG_TO]).toBe(passedArg1);
-      expect(firsCall[ARG_DATA]).toBe(data);
-
-      const [, secondCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(secondCall[ARG_FROM]).toBe(secondCallArg1);
-      expect(secondCall[ARG_TO]).toBe(secondCallArg2);
-      expect(secondCall[ARG_DATA]).toBe(data);
-      expect(secondCall[ARG_COPYSETTINGS]).toMatchObject({ ...copyOptions, fromBasePath: expect.any(String) });
-    });
-
-    it('skips templates based on when callback', async () => {
-      const passedArg1 = 'foo';
-      const secondCallArg1 = 'bar';
-      const secondCallArg2 = 'bar2';
-      const data = {};
-      const copyOptions = {};
-
-      await gen.renderTemplatesAsync(
-        [
-          { source: passedArg1 },
-          {
-            source: secondCallArg1,
-            when: () => false,
-            destination: secondCallArg2,
-            copyOptions,
-          },
-        ],
-        data,
-      );
-
-      const { copyTplAsync } = gen.fs;
-      expect(copyTplAsync).toHaveBeenCalledTimes(1);
-
-      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
-      expect(firsCall[ARG_FROM]).toBe(passedArg1);
-      expect(firsCall[ARG_TO]).toBe(passedArg1);
-      expect(firsCall[ARG_DATA]).toBe(data);
-    });
-
-    it('passes the data to when callback', () => {
-      const passedArg1 = 'foo';
-      const templateData: TemplateData = {};
-      let receivedData: TemplateData = { name: 'original value' }; // Set this to something so TypeScript doesn't complain that it is used before set
-
-      gen.renderTemplatesAsync(
-        [
-          {
-            source: passedArg1,
-            when(data: TemplateData) {
-              receivedData = data;
-              return false;
-            },
-          },
-        ],
-        templateData,
-      );
-
-      const { copyTplAsync } = gen.fs;
-      expect(copyTplAsync).toHaveBeenCalledTimes(0);
-
-      expect(receivedData).toBe(templateData);
-    });
-  });
   describe('#moveDestination (source deletion)', () => {
     it('deletes the source relative to the destination root', () => {
       const generator = new Base({ env: createEnv(), resolved: 'unknown', help: true });
@@ -896,6 +724,32 @@ describe('generators.Base (actions/fs)', () => {
       } finally {
         destinationRootStub.mockRestore();
       }
+    });
+  });
+
+  describe('destination files', () => {
+    const createGenerator = () => {
+      const generator = new Base({ env: createEnv(), resolved: 'unknown', help: true });
+      generator.destinationRoot(path.join(os.tmpdir(), `yeoman-destination-${randomString()}`));
+      return generator;
+    };
+
+    it('deletes a list of files relative to the destination root', () => {
+      const generator = createGenerator();
+      generator.writeDestination('a.txt', 'a');
+      generator.writeDestination('b.txt', 'b');
+      generator.writeDestination('c.txt', 'c');
+      generator.deleteDestination(['a.txt', 'b.txt']);
+      expect(generator.existsDestination('a.txt')).toBe(false);
+      expect(generator.existsDestination('b.txt')).toBe(false);
+      expect(generator.existsDestination('c.txt')).toBe(true);
+    });
+
+    it('reads a JSON file relative to the destination root, else the defaults', () => {
+      const generator = createGenerator();
+      generator.writeDestinationJSON('file.json', { a: 1 });
+      expect(generator.readDestinationJSON('file.json')).toEqual({ a: 1 });
+      expect(generator.readDestinationJSON('missing.json', { b: 2 })).toEqual({ b: 2 });
     });
   });
 });

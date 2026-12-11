@@ -29,12 +29,13 @@ const methodIsValid = function (name: string) {
 const queueingTaskSources = new WeakMap<object, Record<string, PropertyDescriptor>>();
 
 export abstract class TasksMixin {
+  // The mixin is never constructed, its methods are copied to the generator: the fields are declarations only.
   // Queues map: generator's queue name => grouped-queue's queue name (custom name)
-  readonly _queues!: Record<string, Priority>;
+  declare readonly _queues: Record<string, Priority>;
 
-  customLifecycle?: boolean;
-  runningState?: { namespace: string; queueName: string; methodName: string };
-  _taskStatus?: TaskStatus;
+  declare customLifecycle?: boolean;
+  declare runningState?: { namespace: string; queueName: string; methodName: string };
+  declare _taskStatus?: TaskStatus;
 
   /**
    * Register priorities for this generator
@@ -620,8 +621,7 @@ export abstract class TasksMixin {
       return this.composeLocallyWithOptions<G>({ resolved }, composeOptions);
     }
 
-    const namespace = typeof generator === 'string' ? toNamespace(generator) : undefined;
-    if (!namespace || forceResolve) {
+    if (!toNamespace(generator) || forceResolve) {
       try {
         generator = await this.resolveGeneratorPath(generator);
       } catch {
@@ -650,7 +650,11 @@ export abstract class TasksMixin {
         return factory(this.env);
       }
 
-      return typeof generatorImport.default === 'function' ? generatorImport.default : generatorImport;
+      if (typeof generatorImport.default !== 'function') {
+        throw new TypeError(`${resolved} exports no generator`);
+      }
+
+      return generatorImport.default;
     };
 
     try {

@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createRequire, registerHooks } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -115,5 +116,36 @@ describe('formatEditor feature', () => {
     const resolved = path.join(os.tmpdir(), 'generator-without-format-editor/generators/app/index.js');
     const gen = create({ formatEditor: {} }, { resolved });
     expect(gen.fs).toHaveProperty('registerRenderEditor');
+  });
+
+  it('throws without the @yeoman/format-editor package', () => {
+    const missing = new Error("Cannot find module '@yeoman/format-editor'");
+    // The package is required when the editor is created: out of the require cache, its resolution fails.
+    const require = createRequire(import.meta.url);
+    const filename = require.resolve('@yeoman/format-editor');
+    const cached = require.cache[filename];
+    delete require.cache[filename];
+    const hooks = registerHooks({
+      resolve(specifier, context, nextResolve) {
+        if (specifier === '@yeoman/format-editor') {
+          throw missing;
+        }
+
+        return nextResolve(specifier, context);
+      },
+    });
+    try {
+      expect(() => create({ formatEditor: {} })).toThrow(
+        expect.objectContaining({
+          message: 'The formatEditor feature needs the @yeoman/format-editor package',
+          cause: missing,
+        }),
+      );
+    } finally {
+      hooks.deregister();
+      if (cached) {
+        require.cache[filename] = cached;
+      }
+    }
   });
 });

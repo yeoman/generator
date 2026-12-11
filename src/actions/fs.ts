@@ -170,7 +170,7 @@ function withEditorMetadata<T extends EditorMetadataOptions | undefined>(generat
 }
 
 export class FsMixin {
-  fs!: MemFsEditor;
+  declare fs: MemFsEditor;
 
   /**
    * Read file from templates folder.

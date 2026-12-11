@@ -210,6 +210,19 @@ describe('Generators module', () => {
       expect(generator.getContextData(key, { replacement: 'new' })).toBe(data);
     });
 
+    it('using override option sets new data and retrieves old data', () => {
+      const key = 'foo';
+      const data = 'bar';
+      expect(generator.getContextData(key, { override: data })).toBe(undefined);
+      expect(generator.getContextData(key, { override: 'new' })).toBe(data);
+      expect(generator._contextMap.get(key)).toBe('new');
+    });
+
+    it('throws with an environment without context maps', () => {
+      generator.env = {};
+      expect(() => generator.getContextData('foo')).toThrow('getContextMap is not implemented in the environment');
+    });
+
     it('supports replacement option with custon context', () => {
       const context = 'ctx';
       const key = 'foo';
@@ -220,29 +233,15 @@ describe('Generators module', () => {
     });
   });
 
-  it('running standalone', () =>
-    new Promise<void>(done => {
-      const Generator = class extends Base {};
-      try {
-        new Generator();
-      } catch (error) {
-        expect((error as Error).message).toBe('This generator requires an environment.');
-        done();
-      }
-    }));
+  it('running standalone', () => {
+    expect(() => new Base()).toThrow('This generator requires an environment.');
+  });
 
-  it('running with an empty env', () =>
-    new Promise<void>(done => {
-      const Generator = class extends Base {};
-      try {
-        new Generator({ env: {} as any });
-      } catch (error) {
-        expect((error as Error).message).toBe(
-          "Current environment doesn't provides some necessary feature this generator needs.",
-        );
-        done();
-      }
-    }));
+  it('running with an empty env', () => {
+    expect(() => new Base({ env: {} as any })).toThrow(
+      "Current environment doesn't provides some necessary feature this generator needs.",
+    );
+  });
 
   describe('configTransform', () => {
     describe('with args', () => {

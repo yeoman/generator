@@ -47,7 +47,7 @@ describe('Base#package-json', () => {
 
       const a = { 'yeoman-generator': '' };
       const dependencies = await generator._resolvePackageJsonDependencies(a);
-      expect(dependencies['yeoman-generator']);
+      expect(dependencies['yeoman-generator']).toBeDefined();
     });
 
     it('should accept arrays', async () => {
@@ -57,6 +57,12 @@ describe('Base#package-json', () => {
         'yeoman-generator': '^2',
         'yeoman-environment': '^2',
       });
+    });
+
+    it('should refuse dependencies neither a string, an array nor an object', async () => {
+      await expect(generator._resolvePackageJsonDependencies(2)).rejects.toThrow(
+        new TypeError('resolvePackageJsonDependencies requires an object'),
+      );
     });
   });
 
@@ -76,8 +82,8 @@ describe('Base#package-json', () => {
     });
   });
 
-  describe('addDependencies()', () => {
-    it('should generate dependencies inside package.json', async () => {
+  describe('addDevDependencies()', () => {
+    it('should generate devDependencies inside package.json', async () => {
       await generator.addDevDependencies('yeoman-generator@^2');
       expect(generator.packageJson.getAll()).toStrictEqual({
         devDependencies: { 'yeoman-generator': '^2' },

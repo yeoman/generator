@@ -2,45 +2,35 @@
 // @ts-nocheck
 import path from 'node:path';
 import os from 'node:os';
-import { rmSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'expect-node';
-import { TestAdapter } from '@yeoman/adapter/testing';
+import { beforeEach, describe, expect, it } from 'expect-node';
 import { TerminalAdapter } from '@yeoman/adapter';
-import Environment from 'yeoman-environment';
+import { create as createMemFs } from 'mem-fs';
 import { create as createMemFsEditor } from 'mem-fs-editor';
 import Storage from '../src/util/storage.ts';
 import { prefillQuestions, storeAnswers } from '../src/util/prompt-suggestion.ts';
 
-const createEnv = () => new Environment({ skipInstall: true, adapter: new TestAdapter() });
 /* eslint max-nested-callbacks: ["warn", 6] */
 
 const adapter = new TerminalAdapter();
 
 describe('PromptSuggestion', () => {
-  let storePath: string;
   let store: Storage;
 
   beforeEach(() => {
-    const memFs = createEnv().sharedFs;
-    const fs = createMemFsEditor(memFs);
-    storePath = path.join(os.tmpdir(), 'suggestion-config.json');
-    store = new Storage('suggestion', fs, storePath);
+    const fs = createMemFsEditor(createMemFs());
+    store = new Storage('suggestion', fs, path.join(os.tmpdir(), 'suggestion-config.json'));
     store.set('promptValues', { respuesta: 'foo' });
-  });
-
-  afterEach(() => {
-    rmSync(storePath, { force: true });
   });
 
   describe('.prefillQuestions()', () => {
     it('require a store parameter', () => {
       // @ts-expect-error - testing missing parameter
-      expect(prefillQuestions.bind(null)).toThrow();
+      expect(() => prefillQuestions()).toThrow('A store parameter is required');
     });
 
     it('require a questions parameter', () => {
       // @ts-expect-error - testing missing parameter
-      expect(prefillQuestions.bind(store)).toThrow();
+      expect(() => prefillQuestions(store)).toThrow('A questions parameter is required');
     });
 
     it('take a questions parameter', () => {
@@ -208,110 +198,43 @@ describe('PromptSuggestion', () => {
       });
     });
 
-    describe('take a checkbox with choices from a function', () => {
-      beforeEach(() => {
-        store.set('promptValues', {
-          respuesta: ['foo'],
-        });
-      });
-
-      it('does not override default from an array with objects', () => {
+    for (const type of ['list', 'select', 'checkbox', 'expand', 'rawlist']) {
+      it(`does not override the default of a ${type} with choices from a function`, () => {
         const question = {
-          type: 'checkbox',
+          type,
           name: 'respuesta',
-          default: ['bar'],
-          store: true,
-          choices: () => [
-            {
-              value: 'foo',
-              name: 'foo',
-            },
-            adapter.separator('spacer'),
-            {
-              value: 'bar',
-              name: 'bar',
-            },
-            {
-              value: 'baz',
-              name: 'baz',
-            },
-          ],
-        };
-        const [result] = prefillQuestions(store, question);
-
-        expect(result.default).toEqual(['bar']);
-      });
-
-      it('does not override default from an array with strings', () => {
-        const question = {
-          type: 'checkbox',
-          name: 'respuesta',
-          default: ['bar'],
+          default: 'bar',
           store: true,
           choices: () => ['foo', adapter.separator('spacer'), 'bar', 'baz'],
         };
         const [result] = prefillQuestions(store, question);
-        expect(result.default).toEqual(['bar']);
+        expect(result.default).toBe('bar');
       });
+    }
 
-      describe('does not override even with multiple defaults', () => {
-        beforeEach(() => {
-          store.set('promptValues', {
-            respuesta: ['foo', 'bar'],
-          });
+    for (const type of ['list', 'select']) {
+      it(`override the default of a ${type} with the stored value`, () => {
+        const [result] = prefillQuestions(store, {
+          type,
+          name: 'respuesta',
+          default: 'bar',
+          store: true,
+          choices: ['foo', 'bar'],
         });
-
-        it('from an array with objects', () => {
-          const question = {
-            type: 'checkbox',
-            name: 'respuesta',
-            default: ['bar'],
-            store: true,
-            choices: () => [
-              {
-                value: 'foo',
-                name: 'foo',
-              },
-              adapter.separator('spacer'),
-              {
-                value: 'bar',
-                name: 'bar',
-              },
-              {
-                value: 'baz',
-                name: 'baz',
-              },
-            ],
-          };
-          const [result] = prefillQuestions(store, question);
-
-          expect(result.default).toEqual(['bar']);
-        });
-
-        it('from an array with strings', () => {
-          const question = {
-            type: 'checkbox',
-            name: 'respuesta',
-            default: ['bar'],
-            store: true,
-            choices: () => ['foo', adapter.separator('spacer'), 'bar', 'baz'],
-          };
-          const [result] = prefillQuestions(store, question);
-          expect(result.default).toEqual(['bar']);
-        });
+        expect(result.default).toBe('foo');
       });
-    });
+    }
 
-    describe('take a rawlist / expand', () => {
+    describe.each(['rawlist', 'expand'])('take a %s', type => {
       beforeEach(() => {
         store.set('promptValues', {
           respuesta: 'bar',
         });
       });
 
-      it('override default arrayWithObjects', () => {
+      it('override default with the index of the stored value in an array with objects', () => {
         const question = {
-          type: 'rawlist',
+          type,
           name: 'respuesta',
           default: 0,
           store: true,
@@ -335,9 +258,9 @@ describe('PromptSuggestion', () => {
         expect(result.default).toBe(2);
       });
 
-      it('override default arrayWithObjects', () => {
+      it('override default with the index of the stored value in an array with strings', () => {
         const question = {
-          type: 'rawlist',
+          type,
           name: 'respuesta',
           default: 0,
           store: true,
@@ -355,15 +278,19 @@ describe('PromptSuggestion', () => {
     });
 
     it('require a store parameter', () => {
-      expect(storeAnswers.bind(null)).toThrow();
+      expect(() => storeAnswers()).toThrow('A store parameter is required');
     });
 
     it('require a question parameter', () => {
-      expect(storeAnswers.bind(store)).toThrow();
+      expect(() => storeAnswers(store, undefined, {})).toThrow('A questions parameter is required');
     });
 
     it('require a answer parameter', () => {
-      expect(() => storeAnswers(store, [])).toThrow();
+      expect(() => storeAnswers(store, [])).toThrow('A answers parameter is required');
+    });
+
+    it('require an object answer parameter', () => {
+      expect(() => storeAnswers(store, [], 'answer')).toThrow('answers must be a object');
     });
 
     it('take a answer parameter', () => {
@@ -480,6 +407,21 @@ describe('PromptSuggestion', () => {
       prefillQuestions(store, question);
       storeAnswers(store, question, mockAnswers);
       expect(store.get('promptValues').respuesta).toBe('baz');
+    });
+
+    it('store answer from rawlist type with object choices', () => {
+      const question = {
+        type: 'rawlist',
+        name: 'respuesta',
+        default: 0,
+        store: true,
+        choices: [{ value: 'foo' }, adapter.separator('spacer'), { value: 'bar' }],
+      };
+
+      storeAnswers(store, question, { respuesta: 'bar' });
+      expect(store.get('promptValues').respuesta).toBe('bar');
+      storeAnswers(store, question, { respuesta: 'foo' });
+      expect(store.get('promptValues').respuesta).toBe('bar');
     });
 
     describe('empty store', () => {

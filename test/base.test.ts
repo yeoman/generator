@@ -14,6 +14,7 @@ import helpers from 'yeoman-test';
 import { TestAdapter } from '@yeoman/adapter/testing';
 import type { TestGeneratorOptions } from './utils.ts';
 import Base from './utils.ts';
+import Generator from '../src/index.ts';
 import type { BaseFeatures } from '../src/types.js';
 
 const require = createRequire(import.meta.url);
@@ -97,6 +98,16 @@ describe('Base', () => {
       });
 
       expect(generator.options['test-framework']).toBe('mocha');
+    });
+
+    it('takes a single argument given as a string', () => {
+      const generator = new Generator('foo', { env, resolved: 'test', namespace: 'dummy' });
+      expect(generator.args).toEqual(['foo']);
+    });
+
+    it('takes no arguments when they are undefined', () => {
+      const generator = new Generator(undefined, { env, resolved: 'test', namespace: 'dummy' });
+      expect(generator.args).toEqual([]);
     });
 
     it('set options based on nopt arguments', () => {
@@ -637,20 +648,11 @@ describe('Base', () => {
       expect(gen.options.bar).toBe('baz');
     });
 
-    it('allows specifying default argument values', () => {
-      const Generator = class extends Base<any> {
-        constructor(args?: string[], options?: TestGeneratorOptions) {
-          super(args, options);
+    it('takes defaults as an alias of default', () => {
+      const gen = new Base([], { env, resolved: 'test' });
+      gen.argument('bar', { defaults: 'baz' });
 
-          this.argument('bar', { default: 'baz' });
-        }
-      };
-
-      const gen = new Generator([], {
-        env,
-        resolved: 'test',
-      });
-
+      expect(gen._arguments[0]).toMatchObject({ name: 'bar', default: 'baz', required: false });
       expect(gen.options.bar).toBe('baz');
     });
 
@@ -677,20 +679,14 @@ describe('Base', () => {
       expect(dummy.options.bar).toEqual(['bar', 'baz', 'bom']);
     });
 
-    it('raise an error if required arguments are not provided', () =>
-      new Promise<void>(done => {
-        const dummy = new Base([], {
-          env,
-          resolved: 'dummy/all',
-        });
+    it('raise an error if required arguments are not provided', () => {
+      const dummy = new Base([], {
+        env,
+        resolved: 'dummy/all',
+      });
 
-        try {
-          dummy.argument('foo', { required: true });
-        } catch (error) {
-          expect(error.message.startsWith('Did not provide required argument ')).toBeTruthy();
-          done();
-        }
-      }));
+      expect(() => dummy.argument('foo', { required: true })).toThrow(/^Did not provide required argument /);
+    });
 
     it("doesn't raise an error if required arguments are not provided, but the help option has been specified", () => {
       const dummy = new Base([], {
@@ -783,6 +779,32 @@ describe('Base', () => {
 
       expect(addWrongOp).toThrow(/this\.option\('op', {type: Boolean}\)/);
     });
+
+    it('adds every option of an array of specs', () => {
+      const generator = new Dummy(['--foo', 'value', '--bar', '2'], { env, resolved: 'test' });
+      generator.option([
+        { name: 'foo', type: String, description: 'Foo option' },
+        { name: 'bar', type: Number, description: 'Bar option' },
+      ]);
+
+      expect(generator._options.foo).toEqual({ name: 'foo', type: String, description: 'Foo option' });
+      expect(generator._options.bar).toEqual({ name: 'bar', type: Number, description: 'Bar option' });
+      expect(generator.options).toMatchObject({ foo: 'value', bar: 2 });
+    });
+  });
+
+  describe('with the disableInGeneratorOptionsSupport feature', () => {
+    it('throws on every method of the options and the arguments', () => {
+      const generator = new Dummy([], { env, resolved: 'test' }, { disableInGeneratorOptionsSupport: true });
+      const message = 'Options are disabled in this generator by disableInGeneratorOptionsSupport feature.';
+
+      expect(generator._options).toBeUndefined();
+      expect(() => generator.option('foo')).toThrow(message);
+      expect(() => generator.argument('foo')).toThrow(message);
+      expect(() => generator.parseOptions()).toThrow(message);
+      expect(() => generator.checkRequiredArgs()).toThrow(message);
+      expect(() => generator.registerConfigPrompts([{ name: 'foo', message: 'Foo' }])).toThrow(message);
+    });
   });
 
   describe('#registerConfigPrompts()', () => {
@@ -830,6 +852,21 @@ describe('Base', () => {
       expect(dummy._options.foo2.name).toBe('foo2');
       expect(dummy._options.foo2.description).toBe('bar3');
       expect(dummy._options.foo2.type).toBe(Number);
+    });
+
+    it('exports an option of the type of the answer of each prompt', () => {
+      dummy.registerConfigPrompts([
+        { name: 'count', message: 'Count', type: 'number', exportOption: true },
+        { name: 'enabled', message: 'Enabled', type: 'confirm', exportOption: true },
+        { name: 'choices', message: 'Choices', type: 'checkbox', exportOption: true },
+        { name: 'text', message: 'Text', type: 'input', exportOption: true },
+      ]);
+
+      expect(dummy._prompts.map(prompt => prompt.name)).toEqual(['count', 'enabled', 'choices', 'text']);
+      expect(dummy._options.count.type).toBe(Number);
+      expect(dummy._options.enabled.type).toBe(Boolean);
+      expect(dummy._options.choices.type).toBe(Array);
+      expect(dummy._options.text.type).toBe(String);
     });
   });
 
@@ -1114,6 +1151,12 @@ describe('Base', () => {
       dummy.desc('A new desc for this generator');
       expect(dummy.description).toBe('A new desc for this generator');
     });
+
+    it('clears the description with an empty one', () => {
+      dummy.desc('A new desc for this generator');
+      dummy.desc('');
+      expect(dummy.description).toBe('');
+    });
   });
 
   describe('#help()', () => {
@@ -1152,6 +1195,28 @@ describe('Base', () => {
         expect(line.trim().replaceAll(/\s+/g, ' ')).toBe(expected[i]);
       }
     });
+
+    it('appends the USAGE file of the folder above the source root', () => {
+      mkdirSync('generator');
+      fs.writeFileSync('generator/USAGE', 'Some usage of the generator');
+      const generator = new Dummy([], { env, resolved: path.resolve('generator/index.js'), namespace: 'dummy' });
+
+      expect(generator.help()).toMatch(/\nSome usage of the generator$/);
+    });
+
+    it('shows neither a description nor a default of an option without description and with an empty default', () => {
+      dummy.option({ name: 'empty', type: String, default: '' });
+      const line = dummy
+        .optionsHelp()
+        .split('\n')
+        .find(line => line.includes('--empty'));
+      expect(line.trim()).toBe('--empty');
+    });
+
+    it('leaves empty the cells of an argument without name, description and type', () => {
+      dummy._arguments.push({ required: true });
+      expect(dummy.argumentsHelp().trim()).toBe('Required: true');
+    });
   });
 
   describe('#usage()', () => {
@@ -1176,6 +1241,23 @@ describe('Base', () => {
       dummy._options = {};
       const usage = dummy.usage();
       expect(usage.trim()).toBe('yo dummy');
+    });
+  });
+
+  describe('#debug()', () => {
+    it('logs to the debug of the namespace', () => {
+      const debug = exnode.spyOn(dummy, '_debug').mockImplementation(() => {});
+      dummy.debug('a %s message', 'formatted');
+      expect(debug).toHaveBeenCalledWith('a %s message', 'formatted');
+    });
+  });
+
+  describe('#_getStorage()', () => {
+    it('takes the storage options as the first argument, in the storage of the root generator name', () => {
+      const storage = dummy._getStorage({ lodashPath: true, sorted: true });
+      expect(storage.path).toBe(dummy.destinationPath('.yo-rc.json'));
+      expect(storage.name).toBe(dummy.rootGeneratorName());
+      expect(storage).toMatchObject({ lodashPath: true, sorted: true });
     });
   });
 
@@ -2290,6 +2372,12 @@ describe('Base', () => {
       });
     });
 
+    it('saves a question without an answer as null to its storage', async () => {
+      promptSpy.mockResolvedValueOnce({});
+      await dummy.prompt([{ ...input1Prompt, storage: dummy.config }]);
+      expect(dummy.config.get('prompt1')).toBeNull();
+    });
+
     it('stores answers with store: true only in the local config when skipGlobalConfig is set', async () => {
       const localGenerator = new Base({
         env: dummy.env,
@@ -2637,6 +2725,21 @@ describe('Base', () => {
       expect(gen.config.path).toBe(gen.destinationPath('.yo-rc.json'));
       expect(gen.generatorConfig?.path).toBe(gen.destinationPath('.yo-rc.json'));
       expect(gen.instanceConfig?.path).toBe(gen.destinationPath('.yo-rc.json'));
+      expect(gen.instanceConfig?.name).toMatch(/:app\.#one$/);
+    });
+
+    it('should give the generatorConfig and the instanceConfig set, until a read with none creates them again', () => {
+      const gen = new Base([], { namespace: 'foo:app', namespaceId: 'foo:app#one', env }, { unique: 'argument' });
+      const generatorConfig = gen.createStorage('generator.json');
+      const instanceConfig = gen.createStorage('instance.json');
+      gen.generatorConfig = generatorConfig;
+      gen.instanceConfig = instanceConfig;
+      expect(gen.generatorConfig).toBe(generatorConfig);
+      expect(gen.instanceConfig).toBe(instanceConfig);
+
+      gen.generatorConfig = undefined;
+      gen.instanceConfig = undefined;
+      expect(gen.generatorConfig?.name).toMatch(/:app$/);
       expect(gen.instanceConfig?.name).toMatch(/:app\.#one$/);
     });
 
