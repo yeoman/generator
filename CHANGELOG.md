@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.5.0](https://github.com/yeoman/generator/compare/v10.4.0...v10.5.0) (2026-12-11)
+
+
+### Features
+
+* add the experimental formatEditor feature ([#1923](https://github.com/yeoman/generator/issues/1923)) ([54b0ce2](https://github.com/yeoman/generator/commit/54b0ce2f22dd969afd3d5fcc1d457ce3837627d4))
+
 ## [10.4.0](https://github.com/yeoman/generator/compare/v10.3.1...v10.4.0) (2026-12-11)
 
 
