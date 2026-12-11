@@ -3,7 +3,7 @@
 import fs, { mkdirSync, rmSync } from 'node:fs';
 import os from 'node:os';
 import path, { dirname } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
@@ -1075,7 +1075,8 @@ describe('Base', () => {
         dummy.resolved = _filename;
         stubPath = './fixtures/generator-mocha';
         resolvedStub = require.resolve(stubPath);
-        const module = await import(resolvedStub);
+        // A URL: node takes no path to import, D:\ being a scheme on Windows.
+        const module = await import(pathToFileURL(resolvedStub).href);
         LocalDummy = module.default;
         LocalDummy.prototype.exec = spy;
       });
