@@ -27,6 +27,7 @@ import { prefillQuestions, storeAnswers } from './util/prompt-suggestion.js';
 import { DESTINATION_ROOT_CHANGE_EVENT, requiredEnvironmentVersion } from './constants.js';
 import { FsMixin } from './actions/fs.js';
 import { splitPathOptions } from './util/path-options.js';
+import { loadFeaturesFile } from './util/features-file.js';
 import { HelpMixin } from './actions/help.js';
 import { PackageJsonMixin } from './actions/package-json.js';
 import { SpawnCommandMixin } from './actions/spawn-command.js';
@@ -222,8 +223,9 @@ export class BaseGenerator<
    */
   readonly customFeatures!: F;
   /**
-   * `yeoman.features` of the package.json of the generator package, given by the environment meta, without `uniqueBy`,
-   * which identifies a generator, not a package.
+   * The features of the generator package: the ones of its features file (the `#yeoman-features` import of its
+   * package.json), or without one `yeoman.features` of its package.json, given by the environment meta, without
+   * `uniqueBy`, which identifies a generator, not a package.
    */
   readonly #packageFeatures!: F;
   readonly #features!: F;
@@ -280,13 +282,20 @@ export class BaseGenerator<
 
     // Load parameters
     this._meta = ((actualOptions as any)._meta ?? {}) as GeneratorMeta;
-    const { uniqueBy: _uniqueBy, ...packageFeatures } =
-      this._meta.getPackageJson?.<{ yeoman?: { features?: BaseFeatures } }>()?.yeoman?.features ?? {};
-    this.#packageFeatures = packageFeatures as F;
     this._args = actualArgs;
     this.options = generatorOptions as any;
 
     this.#features = { ...actualFeatures } as F;
+    const generatorPackageJson = this._meta.getPackageJson?.<{
+      imports?: Record<string, unknown>;
+      yeoman?: { features?: BaseFeatures };
+    }>();
+    // With a features file, `yeoman.features` of the package.json is ignored: the package declares them in one place.
+    const { uniqueBy: _uniqueBy, ...packageFeatures } =
+      loadFeaturesFile<BaseFeatures>(this, generatorPackageJson, actualOptions.resolved) ??
+      generatorPackageJson?.yeoman?.features ??
+      {};
+    this.#packageFeatures = packageFeatures as F;
 
     // Initialize properties
     if (!this.features.disableInGeneratorOptionsSupport) {
@@ -423,11 +432,12 @@ export class BaseGenerator<
 
   /**
    * The features of the generator: the ones given to the constructor or by `setFeatures()`, over `customFeatures`, over
-   * `yeoman.features` of the package.json of the generator package (read with the `getPackageJson()` of the meta given
-   * by the environment), feature by feature.
+   * the features file of the generator package (the `#yeoman-features` import of its package.json), or without one
+   * `yeoman.features` of that package.json (read with the `getPackageJson()` of the meta given by the environment),
+   * feature by feature.
    * `customFeatures`, a field of the class, is set after the constructor: the features read by the constructor
    * (`unique`, `disableInGeneratorOptionsSupport`, `customPriorities`) are the ones of the constructor over the ones of
-   * the package.json.
+   * the package: its features file and its package.json.
    * The same frozen object is given until `setFeatures()` or another `customFeatures` object changes the features.
    */
   get features(): F {
