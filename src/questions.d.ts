@@ -1,5 +1,6 @@
 import type { PromptAnswers, PromptQuestion as PromptQuestionApi } from '@yeoman/types';
 import type Storage from './util/storage.js';
+import type YeomanStorage from './util/yeoman-storage.js';
 
 export type { PromptAnswers } from '@yeoman/types';
 
@@ -12,7 +13,7 @@ export type PromptQuestion<T extends PromptAnswers = PromptAnswers> = PromptQues
   /**
    * The storage to store the answer.
    */
-  storage?: Storage<any>;
+  storage?: YeomanStorage<any> | Storage<any>;
 
   /**
    * A value indicating whether to store the user's previous answer for others projects.

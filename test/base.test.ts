@@ -1288,7 +1288,7 @@ describe('Base', () => {
 
   describe('#config', () => {
     it('provide a storage instance', async () => {
-      const module = await import('../src/util/storage.ts');
+      const module = await import('../src/util/yeoman-storage.ts');
       expect(dummy.config instanceof module.default).toBeTruthy();
     });
 
@@ -2412,13 +2412,15 @@ describe('Base', () => {
       });
       expect(localGenerator._globalConfig).toBe(localGenerator.config);
 
-      const writeSpy = exnode.spyOn(localGenerator.fs, 'write');
+      // The storages of a file write it with the editor of the first one: the writes are the changes of the store.
+      const written: string[] = [];
+      const onChange = (filepath: string) => written.push(filepath);
+      localGenerator.env.sharedFs.on('change', onChange);
       const answers = await localGenerator.prompt([{ ...input1Prompt, store: true }]);
+      localGenerator.env.sharedFs.off('change', onChange);
       expect(answers.prompt1).toBe('prompt1NewValue');
       expect(localGenerator.config.get('promptValues')).toEqual({ prompt1: 'prompt1NewValue' });
-      expect(writeSpy).toHaveBeenCalledTimes(1);
-      expect(writeSpy).toHaveBeenCalledWith(localGenerator.config.path, expect.anything());
-      writeSpy.mockRestore();
+      expect(written).toEqual([localGenerator.config.path]);
     });
 
     it('honors skipLocalCache when skipGlobalConfig is set', async () => {

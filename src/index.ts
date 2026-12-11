@@ -9,6 +9,8 @@ export type * from './questions.js';
 export type * from './util/storage.ts';
 export type { FormatEditorFeature } from './util/format-editor.ts';
 export { default as Storage } from './util/storage.ts';
+export type * from './util/yeoman-storage.ts';
+export { default as YeomanStorage } from './util/yeoman-storage.ts';
 
 type SimpleGitWithConstants = SimpleGit & {
   CheckRepoActions: typeof CheckRepoActions;

@@ -70,6 +70,9 @@ export type StorageOptions = {
 /**
  * Storage instances handle a json file where Generator authors can store data.
  *
+ * @deprecated Use `YeomanStorage`, on a storage of `@yeoman/storage`, which the generator gives: a subclass of another
+ * format gives the `format` option instead of overriding `parseContent()`, `serializeContent()` and `defaultContent()`.
+ *
  * The `Generator` class instantiate the storage named `config` by default.
  *
  * @constructor

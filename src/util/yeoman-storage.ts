@@ -4,7 +4,7 @@ import sortKeys from 'sort-keys';
 import type { Get } from 'type-fest';
 import type { MemFsEditor } from 'mem-fs-editor';
 import type { StorageTransform, StorageValue } from '../types.js';
-import { escapeKey, get, merge, set, defaults as setDefaults, toPath } from './object.js';
+import { escapeKey, get, merge, set, defaults as setDefaults, toPath } from './object.ts';
 
 export type YeomanStorageOptions = {
   name?: string;
@@ -13,7 +13,15 @@ export type YeomanStorageOptions = {
    */
   lodashPath?: boolean;
   /**
-   * Set true to write sorted json. Unlike `Storage`, the whole file is sorted, not only the section of the storage.
+   * @deprecated Has no effect: the file is parsed once after each write, whoever writes it.
+   */
+  disableCache?: boolean;
+  /**
+   * @deprecated Has no effect: the file is parsed once after each write, whoever writes it.
+   */
+  disableCacheByFile?: boolean;
+  /**
+   * Set true to write sorted json: the whole file is sorted.
    */
   sorted?: boolean;
   /**
@@ -57,23 +65,21 @@ const sortedJsonFormat: StorageFormat<Record<string, any>> = {
 const isObject = (value: unknown): value is Record<string, any> => typeof value === 'object' && value !== null;
 
 /**
- * @experimental
- * The API of `Storage` on a storage of `@yeoman/storage`: the file of the mem-fs store is its value, parsed once after
- * each write, whoever writes it, and the objects read from it are proxies, so a change at any depth is written to the
- * file.
+ * YeomanStorage instances handle a json file where Generator authors can store data, on a storage of `@yeoman/storage`:
+ * the file of the mem-fs store is its value, parsed once after each write, whoever writes it, and the objects read
+ * from it are proxies, so a change at any depth is written to the file, and they follow the file when someone else
+ * writes it. The format of the file is the `format` option, JSON by default.
  *
- * It differs from `Storage`:
- * - the objects given by `get()` (without a transform), `getPath()` (without a transform), `set()` and `createProxy()`
- *   are proxies of the file: changing them writes the file, and they follow it when someone else writes it;
- * - `sorted` sorts the whole file, not only the section of the storage;
- * - the format is given by the `format` option, not by overriding `parseContent()`, `serializeContent()` and
- *   `defaultContent()`, and the cache options are not taken.
+ * The `Generator` class instantiate the storage named `config` by default.
  *
  * @example
- * const config = new YeomanStorage('generator-foo', this.fs, this.destinationPath('.yo-rc.json'));
- * config.set('coffeescript', false);
+ * class extend Generator {
+ *   writing: function() {
+ *     this.config.set('coffeescript', false);
+ *   }
+ * }
  */
-export class YeomanStorage<StorageRecord extends Record<string, any> = Record<string, any>> {
+class YeomanStorage<StorageRecord extends Record<string, any> = Record<string, any>> {
   readonly path: string;
   readonly name?: string;
   readonly fs: MemFsEditor;
@@ -277,7 +283,7 @@ export class YeomanStorage<StorageRecord extends Record<string, any> = Record<st
    */
   merge(source: Partial<StorageRecord>): StorageRecord {
     assert.ok(typeof source === 'object', 'Storage `merge` method only accept objects');
-    // Merged like `Storage` does, the arrays by index, and not as `merge()` of `@yeoman/storage`, which replaces them.
+    // The arrays merged by index, and not replaced as `merge()` of `@yeoman/storage` does.
     this.#change(store => merge(store, source));
     return this.getAll();
   }
@@ -316,8 +322,8 @@ export class YeomanStorage<StorageRecord extends Record<string, any> = Record<st
   }
 
   /**
-   * Run a change of the values and write the file once, creating the file or the section when missing, as `Storage`
-   * writes it on every change.
+   * Run a change of the values and write the file once, creating the file or the section when missing: every change
+   * writes the file.
    */
   #change(callback: (store: StorageRecord) => void): void {
     this.#storage.batch(store => {

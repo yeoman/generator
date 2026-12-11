@@ -9,6 +9,7 @@ import type { PipelineOptions } from 'mem-fs';
 import type { MemFsEditorFile } from 'mem-fs-editor';
 import type { JsonValue, Merge } from 'type-fest';
 import type Storage from './util/storage.js';
+import type YeomanStorage from './util/yeoman-storage.js';
 import type { FormatEditorFeature } from './util/format-editor.js';
 import type Generator from './index.js';
 
@@ -261,7 +262,7 @@ export type CliOptionSpec = {
   hide?: boolean;
 
   /** The storage to persist the option */
-  storage?: string | Storage<any>;
+  storage?: string | YeomanStorage<any> | Storage<any>;
 };
 
 export type ComposeOptions<G extends BaseGenerator = BaseGenerator> = EnvironmentComposeOptions<G> & {

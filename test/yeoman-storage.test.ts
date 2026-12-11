@@ -8,8 +8,8 @@ import process from 'node:process';
 import { type MemFsEditor, create as createMemFsEditor } from 'mem-fs-editor';
 import helpers from 'yeoman-test';
 import { type Store, create as createMemFs } from 'mem-fs';
-import Storage from '../src/util/yeoman-storage.js';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import Storage from '../src/util/yeoman-storage.ts';
+import { afterEach, beforeEach, describe, expect, it } from 'expect-node';
 
 const _filename = fileURLToPath(import.meta.url);
 const _dirname = dirname(_filename);
@@ -22,7 +22,7 @@ function rm(filepath: string) {
   }
 }
 
-describe('YeomanStorage, with the tests of Storage', () => {
+describe('YeomanStorage', () => {
   let beforeDir: string;
   let storePath: string;
   let memFsInstance: Store;
@@ -731,7 +731,7 @@ describe('YeomanStorage, with the tests of Storage', () => {
     });
   });
 
-  describe('unlike Storage', () => {
+  describe('the values as proxies of the file', () => {
     let store: Storage;
 
     beforeEach(() => {

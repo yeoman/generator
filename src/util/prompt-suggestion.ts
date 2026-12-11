@@ -1,6 +1,7 @@
 import assert from 'node:assert';
 import type { PromptAnswers, PromptQuestion } from '../questions.js';
 import type Storage from './storage.ts';
+import type YeomanStorage from './yeoman-storage.ts';
 
 const getChoices = <A extends PromptAnswers = PromptAnswers>(question: PromptQuestion<A>) => {
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment
@@ -118,7 +119,7 @@ const storeAnswer = (question: any, answer: PromptAnswers, storeAll: boolean) =>
  * @return Prompt questions array with prefilled values.
  */
 export const prefillQuestions = <A extends PromptAnswers = PromptAnswers>(
-  store: Storage<any>,
+  store: YeomanStorage<any> | Storage<any>,
   questions: Array<PromptQuestion<A>> | PromptQuestion<A>,
 ) => {
   assert.ok(store, 'A store parameter is required');
@@ -173,7 +174,12 @@ export const prefillQuestions = <A extends PromptAnswers = PromptAnswers>(
  * @param answers   The inquirer answers
  * @param storeAll  Should store default values
  */
-export const storeAnswers = (store: Storage<any>, questions: any, answers: PromptAnswers, storeAll: boolean) => {
+export const storeAnswers = (
+  store: YeomanStorage<any> | Storage<any>,
+  questions: any,
+  answers: PromptAnswers,
+  storeAll: boolean,
+) => {
   assert.ok(store, 'A store parameter is required');
   assert.ok(answers, 'A answers parameter is required');
   assert.ok(questions, 'A questions parameter is required');
