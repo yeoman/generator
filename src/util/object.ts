@@ -30,7 +30,7 @@ const escapeCharacterPattern = /\\(\\)?/g;
  * The keys of a path: `a.b[0]["c.d"]` is `['a', 'b', '0', 'c.d']`. A path that is a key of the object, or has no `.`
  * nor `[`, is the key itself.
  */
-const toPath = (path: PropertyKey | readonly PropertyKey[], object?: unknown): PropertyKey[] => {
+export const toPath = (path: PropertyKey | readonly PropertyKey[], object?: unknown): PropertyKey[] => {
   if (Array.isArray(path)) {
     return [...path];
   }
