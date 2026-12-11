@@ -3,9 +3,9 @@ import assert from 'node:assert';
 import { resolve as pathResolve } from 'node:path';
 import chalk from 'chalk';
 import { type MemFsEditor } from 'mem-fs-editor';
-import type { BaseGenerator } from '../generator.js';
+import type { BaseGenerator } from '../generator.ts';
 import type { PathOptions } from '../types.js';
-import { splitPathOptions } from '../util/path-options.js';
+import { splitPathOptions } from '../util/path-options.ts';
 
 type CopyOptions = NonNullable<Parameters<MemFsEditor['copy']>[2]>;
 type CopyAsyncOptions = NonNullable<Parameters<MemFsEditor['copyAsync']>[2]>;

@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import Base, { type BaseFeatures, type BaseOptions } from '../src/index.js';
+import Base, { type BaseFeatures, type BaseOptions } from '../src/index.ts';
 
 const _filename = fileURLToPath(import.meta.url);
 

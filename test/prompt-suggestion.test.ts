@@ -3,13 +3,13 @@
 import path from 'node:path';
 import os from 'node:os';
 import { rmSync } from 'node:fs';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'expect-node';
 import { TestAdapter } from '@yeoman/adapter/testing';
 import { TerminalAdapter } from '@yeoman/adapter';
 import Environment from 'yeoman-environment';
 import { create as createMemFsEditor } from 'mem-fs-editor';
-import Storage from '../src/util/storage.js';
-import { prefillQuestions, storeAnswers } from '../src/util/prompt-suggestion.js';
+import Storage from '../src/util/storage.ts';
+import { prefillQuestions, storeAnswers } from '../src/util/prompt-suggestion.ts';
 
 const createEnv = () => new Environment({ skipInstall: true, adapter: new TestAdapter() });
 /* eslint max-nested-callbacks: ["warn", 6] */

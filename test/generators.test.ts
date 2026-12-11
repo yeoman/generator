@@ -3,11 +3,11 @@
 import EventEmitter from 'node:events';
 import path from 'node:path';
 import os from 'node:os';
-import { beforeEach, describe, expect, it, vitest } from 'vitest';
+import { beforeEach, describe, exnode, expect, it } from 'expect-node';
 import { TestAdapter } from '@yeoman/adapter/testing';
 import Environment from 'yeoman-environment';
 import { valid as semverValid } from 'semver';
-import Base from './utils.js';
+import Base from './utils.ts';
 
 const NAMESPACE = 'somenamespace';
 const createEnv = () => new Environment({ skipInstall: true, adapter: new TestAdapter() });
@@ -182,7 +182,7 @@ describe('Generators module', () => {
 
     it('non existing key should use factory if provided', () => {
       const data = 'bar';
-      const factory: () => string = vitest.fn().mockReturnValue(data);
+      const factory: () => string = exnode.fn().mockReturnValue(data);
       expect(generator.getContextData('foo', { factory })).toBe(data);
       expect(factory).toHaveBeenCalled();
     });
@@ -197,7 +197,7 @@ describe('Generators module', () => {
       const context = 'ctx';
       const key = 'foo';
       const data = 'bar';
-      const factory: () => string = vitest.fn().mockReturnValue(data);
+      const factory: () => string = exnode.fn().mockReturnValue(data);
       expect(generator.getContextData({ context, key }, { factory })).toBe(data);
       expect(factory).toHaveBeenCalled();
       expect(env.getContextMap(context).get(key)).toBe(data);

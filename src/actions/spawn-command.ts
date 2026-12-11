@@ -9,7 +9,7 @@ import {
   execaSync,
   parseCommandString,
 } from 'execa';
-import type { BaseGenerator } from '../generator.js';
+import type { BaseGenerator } from '../generator.ts';
 
 export class SpawnCommandMixin {
   /**

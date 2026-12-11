@@ -14,11 +14,6 @@ updates:
         versions: ['>=17']
       - dependency-name: '*'
         update-types: ['version-update:semver-minor', 'version-update:semver-patch']
-    groups:
-      vitest:
-        patterns:
-          - '@vitest/*'
-          - 'vitest'
 
   - package-ecosystem: 'github-actions'
     directory: '/'

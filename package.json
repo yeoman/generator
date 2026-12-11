@@ -49,7 +49,7 @@
     "fix": "eslint . --fix && prettier . --write",
     "prepare": "npm run build",
     "pretest": "eslint . && prettier . --check && npm run build && tsc -p tsconfig.spec.json",
-    "test": "vitest run --coverage"
+    "test": "exnode --coverage"
   },
   "config": {
     "doc_path": "../yeoman-generator-doc/"
@@ -80,7 +80,6 @@
     "@types/semver": "^7.8.0",
     "@types/text-table": "^0.2.5",
     "@typescript-eslint/parser": "^8.70.0",
-    "@vitest/coverage-v8": "^5.0.0",
     "@yeoman/adapter": "^6.0.0",
     "@yeoman/ejs-format": "^0.1.0",
     "@yeoman/eslint": "1.1.0",
@@ -90,11 +89,11 @@
     "cpy-cli": "^7.0.0",
     "ejs": "^7.0.1",
     "eslint": "10.10.0",
+    "expect-node": "^0.6.0",
     "jsdoc": "^4.0.5",
     "prettier": "3.9.6",
     "prettier-plugin-packagejson": "3.0.2",
     "typescript": "6.0.3",
-    "vitest": "^5.0.0",
     "yeoman-environment": "^8.2.0",
     "yeoman-test": "^11.8.2"
   },

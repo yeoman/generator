@@ -1,5 +1,5 @@
 import latestVersion from 'latest-version';
-import type { BaseGenerator } from '../generator.js';
+import type { BaseGenerator } from '../generator.ts';
 
 export class PackageJsonMixin {
   /**

@@ -1,13 +1,13 @@
 import process from 'node:process';
 import { CheckRepoActions, CleanOptions, type SimpleGit, type SimpleGitOptions, simpleGit } from 'simple-git';
-import { BaseGenerator } from './generator.js';
+import { BaseGenerator } from './generator.ts';
 import type { BaseFeatures, BaseOptions } from './types.js';
 import { existsSync, mkdirSync } from 'node:fs';
 
 export type * from './types.js';
 export type * from './questions.js';
-export type * from './util/storage.js';
-export { default as Storage } from './util/storage.js';
+export type * from './util/storage.ts';
+export { default as Storage } from './util/storage.ts';
 
 type SimpleGitWithConstants = SimpleGit & {
   CheckRepoActions: typeof CheckRepoActions;

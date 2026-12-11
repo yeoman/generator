@@ -1,15 +1,15 @@
 import path from 'node:path';
 import { TestAdapter } from '@yeoman/adapter/testing';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, exnode, expect, it } from 'expect-node';
 import Environment from 'yeoman-environment';
 import helpers from 'yeoman-test';
-import Base from './utils.js';
+import Base from './utils.ts';
 
 describe('Generator with environment version', () => {
   let env: Environment;
   let Dummy: typeof Base;
   let dummy: Base;
-  let getVersionStub: ReturnType<typeof vi.spyOn>;
+  let getVersionStub: ReturnType<typeof exnode.spyOn>;
 
   beforeAll(async () => {
     await helpers.prepareTemporaryDir().run();
@@ -19,7 +19,7 @@ describe('Generator with environment version', () => {
     beforeAll(() => {
       env = new Environment({ skipInstall: true, adapter: new TestAdapter() });
       env.getVersion = env.getVersion || (() => {});
-      getVersionStub = vi.spyOn(env, 'getVersion');
+      getVersionStub = exnode.spyOn(env, 'getVersion');
 
       Dummy = class extends Base {};
       dummy = new Dummy(['bar', 'baz', 'bom'], {
@@ -220,7 +220,7 @@ describe('Generator with environment version', () => {
   describe('engines yeoman-environment of the package.json', () => {
     beforeAll(() => {
       env = new Environment({ skipInstall: true, adapter: new TestAdapter() });
-      getVersionStub = vi.spyOn(env, 'getVersion');
+      getVersionStub = exnode.spyOn(env, 'getVersion');
       getVersionStub.mockReturnValue('6.1.0');
     });
 
@@ -249,7 +249,7 @@ describe('Generator with environment version', () => {
     });
 
     it('warns with ignoreVersionCheck or skipCheckEnv', () => {
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warn = exnode.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         const _meta = metaWith({ engines: { 'yeoman-environment': '>=6.2.0' } });
         expect(() => create({ _meta, ignoreVersionCheck: true })).not.toThrow();
@@ -289,7 +289,7 @@ describe('Generator with environment version', () => {
       expect(() => generator.checkEnvironmentVersion('>=6.2.0 <7')).toThrow(
         'requires yeoman-environment >=6.2.0 <7, current version is 6.1.0',
       );
-      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      const warn = exnode.spyOn(console, 'warn').mockImplementation(() => {});
       try {
         expect(generator.checkEnvironmentVersion('>=6.2.0', true)).toBe(false);
       } finally {
