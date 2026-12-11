@@ -98,11 +98,15 @@
   },
   "peerDependencies": {
     "@types/node": ">=20.19.35",
+    "@yeoman/format-editor": "^0.1.0",
     "@yeoman/types": "^1.1.1",
     "mem-fs": ">=4.0.0"
   },
   "peerDependenciesMeta": {
     "@types/node": {
+      "optional": true
+    },
+    "@yeoman/format-editor": {
       "optional": true
     }
   },

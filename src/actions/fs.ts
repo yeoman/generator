@@ -90,6 +90,13 @@ const getTemplateContext = (generator: BaseGenerator, templatePath: string): obj
   }
 };
 
+/**
+ * The `context` of the `transformOptions` of a template. None with the format editor, not even an undefined one, which
+ * would override the context of the options of a format: a template of it reads only its data.
+ */
+const getContextOptions = (generator: BaseGenerator, templatePath: string): { context?: object } =>
+  generator.features.formatEditor ? {} : { context: getTemplateContext(generator, templatePath) };
+
 type CopyTplOptions = NonNullable<Parameters<MemFsEditor['copyTpl']>[3]>;
 type CopyTplAsyncOptions = NonNullable<Parameters<MemFsEditor['copyTplAsync']>[3]>;
 
@@ -477,7 +484,7 @@ export class FsMixin {
         fromBasePath: this.templatePath(),
         ...copyTplOptions,
         transformOptions: {
-          context: getTemplateContext(this, templatePath),
+          ...getContextOptions(this, templatePath),
           ...copyTplOptions?.transformOptions,
         },
       }),
@@ -530,7 +537,7 @@ export class FsMixin {
         fromBasePath: this.templatePath(),
         ...copyTplOptions,
         transformOptions: {
-          context: getTemplateContext(this, templatePath),
+          ...getContextOptions(this, templatePath),
           ...copyTplOptions?.transformOptions,
         },
       }),

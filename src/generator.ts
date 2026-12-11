@@ -27,6 +27,7 @@ import { prefillQuestions, storeAnswers } from './util/prompt-suggestion.js';
 import { DESTINATION_ROOT_CHANGE_EVENT, requiredEnvironmentVersion } from './constants.js';
 import { FsMixin } from './actions/fs.js';
 import { splitPathOptions } from './util/path-options.js';
+import { createFormatEditor } from './util/format-editor.js';
 import { loadFeaturesFile } from './util/features-file.js';
 import { HelpMixin } from './actions/help.js';
 import { PackageJsonMixin } from './actions/package-json.js';
@@ -353,7 +354,12 @@ export class BaseGenerator<
       // Clear destionationRoot, _destinationRoot will take priority when composing, but not override passed options.
       delete this.options.destinationRoot;
 
-      this.fs = createMemFsEditor(this.env.sharedFs);
+      // The editors given to the constructor, as the ones of a class extended, then the ones of the generator package,
+      // which replace them: the last one registered for a pattern is used.
+      const formatEditors = [this.#features.formatEditor, this.#packageFeatures.formatEditor];
+      this.fs = formatEditors.some(Boolean)
+        ? (createFormatEditor(this.env.sharedFs, formatEditors) as MemFsEditor)
+        : createMemFsEditor(this.env.sharedFs);
     }
 
     // Add convenience debug object
