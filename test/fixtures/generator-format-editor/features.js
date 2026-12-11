@@ -1,4 +1,4 @@
-import { createEjsFormat } from '@yeoman/ejs-editor';
+import { createEjsFormat } from '@yeoman/ejs-format';
 import upperFormat from './upper-format.js';
 import { propertiesFormat } from './properties-format.js';
 

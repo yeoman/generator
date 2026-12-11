@@ -78,7 +78,7 @@ With the `formatEditor` feature, the editor of the generator (`this.fs`) is a fo
 The feature is the options of its `createFormatEditor()`: the formats, or the editors, by file name pattern. They are objects, so the feature is given by the features file of the package, or to the constructor:
 
 ```js
-import { createEjsFormat } from '@yeoman/ejs-editor';
+import { createEjsFormat } from '@yeoman/ejs-format';
 
 export default {
   formatEditor: {
