@@ -10,8 +10,8 @@ import { type FileTransform, isFileTransform } from 'mem-fs';
 import { type MemFsEditorFile } from 'mem-fs-editor';
 import { isFilePending } from 'mem-fs-editor/state';
 import type { BaseOptions, ComposeOptions, GeneratorPipelineOptions, Priority, Task, TaskOptions } from '../types.js';
-import type Generator from '../index.js';
-import type BaseGeneratorImpl from '../generator.js';
+import type Generator from '../index.ts';
+import type BaseGeneratorImpl from '../generator.ts';
 
 const debug = createDebug('yeoman:generator');
 

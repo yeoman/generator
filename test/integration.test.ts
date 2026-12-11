@@ -1,6 +1,6 @@
 import path, { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeAll, describe, it } from 'vitest';
+import { beforeAll, describe, it } from 'expect-node';
 import helpers, { result } from 'yeoman-test';
 
 const _filename = fileURLToPath(import.meta.url);

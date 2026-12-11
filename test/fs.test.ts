@@ -1,13 +1,13 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, exnode, expect, it } from 'expect-node';
 import { TestAdapter } from '@yeoman/adapter/testing';
 import type { Data as TemplateData } from 'ejs';
 import Environment from 'yeoman-environment';
-import { BaseGenerator } from '../src/generator.js';
+import { BaseGenerator } from '../src/generator.ts';
 import type { BaseFeatures } from '../src/types.js';
-import Base from './utils.js';
+import Base from './utils.ts';
 
 const randomString = () => Math.random().toString(36).slice(7);
 const createEnv = () => new Environment({ skipInstall: true, adapter: new TestAdapter() });
@@ -126,15 +126,15 @@ describe('generators.Base (actions/fs)', () => {
     // Why not use a sinonStub for base.config as is done in #renderTemplate and #renderTemplateAsync below?
     //  base get config is not being tested in any way below.
     // @ts-expect-error Config is a string (not a symbol) and we know it exists on base  https://github.com/DefinitelyTyped/DefinitelyTyped/issues/33173
-    vi.spyOn(base, 'config', 'get').mockReturnValue({
+    exnode.spyOn(base, 'config', 'get').mockReturnValue({
       getAll() {
         return configGetAll;
       },
     });
 
     Object.assign(base, {
-      templatePath: vi.fn().mockReturnValue(baseReturns.templatePath),
-      destinationPath: vi.fn().mockReturnValue(baseReturns.destinationPath),
+      templatePath: exnode.fn().mockReturnValue(baseReturns.templatePath),
+      destinationPath: exnode.fn().mockReturnValue(baseReturns.destinationPath),
       renderTemplate: Base.prototype.renderTemplate,
       renderTemplateAsync: Base.prototype.renderTemplateAsync,
       renderTemplates: Base.prototype.renderTemplates,
@@ -144,7 +144,7 @@ describe('generators.Base (actions/fs)', () => {
     });
     for (const op of fsOperations) {
       const returnValue = randomString();
-      base.fs[op] = vi.fn().mockReturnValue(returnValue);
+      base.fs[op] = exnode.fn<(...args: any[]) => any>().mockReturnValue(returnValue);
       returns[op] = returnValue;
     }
   });
@@ -159,16 +159,16 @@ describe('generators.Base (actions/fs)', () => {
     describe(`#${operation.name as string}`, () => {
       let returnValue: string | undefined;
       let expectedReturn: string | undefined;
-      let firstArgumentHandler: ReturnType<typeof vi.fn> | undefined;
-      let secondArgumentHandler: ReturnType<typeof vi.fn>;
+      let firstArgumentHandler: ReturnType<typeof exnode.fn> | undefined;
+      let secondArgumentHandler: ReturnType<typeof exnode.fn>;
 
       beforeEach(async () => {
         returnValue = await (base[operation.name] as any)(passedArg1, passedArg2, passedArg3, passedArg4);
 
         expectedReturn = operation.returnsUndefined ? undefined : returns[operation.dest];
-        firstArgumentHandler = operation.first ? (base[operation.first] as ReturnType<typeof vi.fn>) : undefined;
+        firstArgumentHandler = operation.first ? (base[operation.first] as ReturnType<typeof exnode.fn>) : undefined;
         if (operation.second !== undefined && operation.second !== null) {
-          secondArgumentHandler = base[operation.second] as ReturnType<typeof vi.fn>;
+          secondArgumentHandler = base[operation.second] as ReturnType<typeof exnode.fn>;
         }
       });
 
@@ -191,17 +191,17 @@ describe('generators.Base (actions/fs)', () => {
           expect(secondArgumentHandler).toHaveBeenCalledTimes(2);
           expect(secondArgumentHandler.mock.calls[1][0]).toMatch(passedArg2);
         } else if (operation.second) {
-          expect(secondArgumentHandler).toHaveBeenCalledOnce();
+          expect(secondArgumentHandler).toHaveBeenCalledTimes(1);
           expect(secondArgumentHandler.mock.calls[0][0]).toMatch(passedArg2);
           if (firstArgumentHandler) {
-            expect(firstArgumentHandler).toHaveBeenCalledOnce();
+            expect(firstArgumentHandler).toHaveBeenCalledTimes(1);
           }
         }
       });
 
       it('calls fs with correct arguments', () => {
-        const destCall = base.fs[operation.dest] as ReturnType<typeof vi.fn>;
-        expect(destCall).toHaveBeenCalledOnce();
+        const destCall = base.fs[operation.dest] as ReturnType<typeof exnode.fn>;
+        expect(destCall).toHaveBeenCalledTimes(1);
         const [call] = destCall.mock.calls;
         // First argument should be the trated first arguments
         expect(call[0]).toMatch(operation.first ? baseReturns[operation.first] : passedArg1);
@@ -249,7 +249,7 @@ describe('generators.Base (actions/fs)', () => {
         it(`${name} passes no metadata`, async () => {
           const op = testResults.find(result => result.name === name)!;
           await (base[op.name] as any)('from', 'to', {}, {});
-          const [call] = (base.fs[op.dest] as ReturnType<typeof vi.fn>).mock.calls;
+          const [call] = (base.fs[op.dest] as ReturnType<typeof exnode.fn>).mock.calls;
           expect(call[position]?.metadata).toBeUndefined();
         });
       }
@@ -257,27 +257,27 @@ describe('generators.Base (actions/fs)', () => {
 
     describe('when set', () => {
       beforeEach(() => {
-        vi.spyOn(base, 'editorMetadata', 'get').mockReturnValue(editorMetadata);
+        exnode.spyOn(base, 'editorMetadata', 'get').mockReturnValue(editorMetadata);
       });
 
       for (const [name, position] of Object.entries(metadataArgument)) {
         it(`${name} passes the metadata`, async () => {
           const op = testResults.find(result => result.name === name)!;
           await (base[op.name] as any)('from', 'to', {}, {});
-          const [call] = (base.fs[op.dest] as ReturnType<typeof vi.fn>).mock.calls;
+          const [call] = (base.fs[op.dest] as ReturnType<typeof exnode.fn>).mock.calls;
           expect(call[position].metadata).toEqual(editorMetadata);
         });
       }
 
       it('writeDestination merges explicit metadata over the generator metadata', () => {
         base.writeDestination('file.txt', 'content', { metadata: { foo: 'baz', other: true } });
-        const [call] = (base.fs.write as ReturnType<typeof vi.fn>).mock.calls;
+        const [call] = (base.fs.write as ReturnType<typeof exnode.fn>).mock.calls;
         expect(call[2].metadata).toEqual({ foo: 'baz', other: true });
       });
 
       it('renderTemplate merges explicit metadata over the generator metadata', () => {
         base.renderTemplate('from', 'to', {}, { metadata: { other: true } });
-        const [call] = (base.fs.copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+        const [call] = (base.fs.copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
         expect(call[3].metadata).toEqual({ foo: 'bar', other: true });
         expect(call[3].transformOptions.context).toBe(base);
       });
@@ -307,7 +307,7 @@ describe('generators.Base (actions/fs)', () => {
         await (base[op.name] as any)(...args);
 
         for (const pathMethod of new Set([op.first, op.second].filter(Boolean))) {
-          const handler = base[pathMethod!] as ReturnType<typeof vi.fn>;
+          const handler = base[pathMethod!] as ReturnType<typeof exnode.fn>;
           const pathCalls = handler.mock.calls.filter(call => call.length > 0);
           expect(pathCalls.length).toBeGreaterThan(0);
           for (const call of pathCalls) {
@@ -315,7 +315,7 @@ describe('generators.Base (actions/fs)', () => {
           }
         }
 
-        const [call] = (base.fs[op.dest] as ReturnType<typeof vi.fn>).mock.calls;
+        const [call] = (base.fs[op.dest] as ReturnType<typeof exnode.fn>).mock.calls;
         expect(call[destPosition]).not.toHaveProperty('allowOutsideRoot');
         expect(call[destPosition].foo).toBe('bar');
       });
@@ -325,23 +325,23 @@ describe('generators.Base (actions/fs)', () => {
       it(`${name} passes allowOutsideRoot to the path method and strips it from read options`, () => {
         const op = testResults.find(result => result.name === name)!;
         base[name]('file', { allowOutsideRoot: true, defaults: 'x' });
-        const [pathCall] = (base[op.first!] as ReturnType<typeof vi.fn>).mock.calls;
+        const [pathCall] = (base[op.first!] as ReturnType<typeof exnode.fn>).mock.calls;
         expect(pathCall).toEqual(['file', { allowOutsideRoot: true }]);
-        const [call] = (base.fs.read as ReturnType<typeof vi.fn>).mock.calls;
+        const [call] = (base.fs.read as ReturnType<typeof exnode.fn>).mock.calls;
         expect(call[1]).toEqual({ defaults: 'x' });
       });
     }
 
     it('readDestinationJSON passes allowOutsideRoot to destinationPath', () => {
-      base.fs.readJSON = vi.fn();
+      base.fs.readJSON = exnode.fn<(...args: any[]) => any>();
       base.readDestinationJSON('file', undefined, { allowOutsideRoot: true });
-      const [pathCall] = (base.destinationPath as ReturnType<typeof vi.fn>).mock.calls;
+      const [pathCall] = (base.destinationPath as ReturnType<typeof exnode.fn>).mock.calls;
       expect(pathCall).toEqual(['file', { allowOutsideRoot: true }]);
     });
 
     it('existsDestination passes allowOutsideRoot to destinationPath', () => {
       base.existsDestination('file', { allowOutsideRoot: true });
-      const [pathCall] = (base.destinationPath as ReturnType<typeof vi.fn>).mock.calls;
+      const [pathCall] = (base.destinationPath as ReturnType<typeof exnode.fn>).mock.calls;
       expect(pathCall).toEqual(['file', { allowOutsideRoot: true }]);
     });
 
@@ -352,9 +352,9 @@ describe('generators.Base (actions/fs)', () => {
         { a: 1 },
         { replacer, space: 4, allowOutsideRoot: true, metadata: { foo: 'bar' } },
       );
-      const [pathCall] = (base.destinationPath as ReturnType<typeof vi.fn>).mock.calls;
+      const [pathCall] = (base.destinationPath as ReturnType<typeof exnode.fn>).mock.calls;
       expect(pathCall).toEqual(['file', { allowOutsideRoot: true }]);
-      const [call] = (base.fs.writeJSON as ReturnType<typeof vi.fn>).mock.calls;
+      const [call] = (base.fs.writeJSON as ReturnType<typeof exnode.fn>).mock.calls;
       expect(call.slice(1)).toEqual([{ a: 1 }, replacer, 4, { metadata: { foo: 'bar' } }]);
     });
 
@@ -362,7 +362,7 @@ describe('generators.Base (actions/fs)', () => {
       const fn = (_key: string, value: unknown) => value;
       for (const replacer of [null, ['a'], fn]) {
         base.writeDestinationJSON('file', { a: 1 }, replacer as any, 2, { allowOutsideRoot: true });
-        const call = (base.fs.writeJSON as ReturnType<typeof vi.fn>).mock.calls.at(-1)!;
+        const call = (base.fs.writeJSON as ReturnType<typeof exnode.fn>).mock.calls.at(-1)!;
         expect(call.slice(2)).toEqual([replacer, 2, {}]);
       }
     });
@@ -370,15 +370,17 @@ describe('generators.Base (actions/fs)', () => {
     it('writeDestination keeps the deprecated stat argument untouched', () => {
       const stat = { isFile: () => true };
       base.writeDestination('file', 'content', stat as any);
-      const [call] = (base.fs.write as ReturnType<typeof vi.fn>).mock.calls;
+      const [call] = (base.fs.write as ReturnType<typeof exnode.fn>).mock.calls;
       expect(call[2]).toBe(stat);
     });
 
     it('renderTemplates forwards allowOutsideRoot from template copyOptions', () => {
       base.renderTemplates([{ source: 'from', destination: 'to', copyOptions: { allowOutsideRoot: true } }], {});
-      const templateCalls = (base.templatePath as ReturnType<typeof vi.fn>).mock.calls.filter(call => call.length > 0);
+      const templateCalls = (base.templatePath as ReturnType<typeof exnode.fn>).mock.calls.filter(
+        call => call.length > 0,
+      );
       expect(templateCalls).toEqual([['from', { allowOutsideRoot: true }]]);
-      const [call] = (base.fs.copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+      const [call] = (base.fs.copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
       expect(call[3]).not.toHaveProperty('allowOutsideRoot');
     });
   });
@@ -407,7 +409,7 @@ describe('generators.Base (actions/fs)', () => {
 
     it("renders with the generator as the context, without a warning, with 'generator'", async () => {
       const generator = createGenerator({ templateContext: 'generator' });
-      const log = vi.fn();
+      const log = exnode.fn();
       (generator as any).log = log;
       generator.renderTemplate('context.txt', 'sync.txt', {});
       await generator.renderTemplateAsync('context.txt', 'async.txt', {});
@@ -418,7 +420,7 @@ describe('generators.Base (actions/fs)', () => {
 
     it("renders with the generator as the context, warning once by template and property, with 'warn'", async () => {
       const generator = createGenerator({ templateContext: 'warn' });
-      const log = vi.fn();
+      const log = exnode.fn();
       (generator as any).log = log;
       generator.renderTemplate('context.txt', 'sync.txt', {});
       await generator.renderTemplateAsync('context.txt', 'async.txt', {});
@@ -433,14 +435,14 @@ describe('generators.Base (actions/fs)', () => {
 
     it("calls a method of the generator with the generator as this with 'warn'", () => {
       const generator = createGenerator({ templateContext: 'warn' });
-      (generator as any).log = vi.fn();
+      (generator as any).log = exnode.fn();
       generator.renderTemplate('method.txt', 'method.txt', {});
       expect(generator.readDestination('method.txt')).toBe(generator.destinationPath('file'));
     });
 
     it('renders with the generator as the context, without a warning, by default', async () => {
       const generator = createGenerator();
-      const log = vi.fn();
+      const log = exnode.fn();
       (generator as any).log = log;
       generator.renderTemplate('context.txt', 'sync.txt', {});
       await generator.renderTemplateAsync('context.txt', 'async.txt', {});
@@ -451,7 +453,7 @@ describe('generators.Base (actions/fs)', () => {
 
     it("passes no context with 'none'", async () => {
       const generator = createGenerator({ templateContext: 'none' });
-      const log = vi.fn();
+      const log = exnode.fn();
       (generator as any).log = log;
       generator.renderTemplate('data.txt', 'data.txt', { name: 'data' });
       generator.renderTemplate('context.txt', 'sync.txt', {});
@@ -535,29 +537,29 @@ describe('generators.Base (actions/fs)', () => {
     const getPathReturn = { foo: 'bar' };
 
     beforeEach(() => {
-      vi.spyOn(gen, 'sourceRoot').mockReturnValue('');
-      vi.spyOn(gen, 'destinationRoot').mockReturnValue('');
-      vi.spyOn(gen.config, 'getAll').mockReturnValue(getAllReturn);
-      vi.spyOn(gen.config, 'getPath').mockReturnValue(getPathReturn);
+      exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
+      exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
+      exnode.spyOn(gen.config, 'getAll').mockReturnValue(getAllReturn);
+      exnode.spyOn(gen.config, 'getPath').mockReturnValue(getPathReturn);
 
       for (const op of ['copyTpl'] as const) {
         const returnValue = randomString();
         // @ts-expect-error testing only
-        vi.spyOn(gen.fs, op).mockReturnValue(returnValue);
+        exnode.spyOn(gen.fs, op).mockReturnValue(returnValue);
         returns[op] = returnValue;
       }
     });
 
     afterEach(() => {
-      vi.restoreAllMocks();
+      exnode.restoreAllMocks();
     });
 
     it('gets default data from config', () => {
       gen.renderTemplate('a', 'b');
       const { copyTpl } = gen.fs;
 
-      expect(copyTpl).toHaveBeenCalledOnce();
-      const [firsCall] = (copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+      expect(copyTpl).toHaveBeenCalledTimes(1);
+      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_DATA]).toBe(getAllReturn);
     });
 
@@ -565,8 +567,8 @@ describe('generators.Base (actions/fs)', () => {
       gen.renderTemplate('a', 'b', 'test');
       const { copyTpl } = gen.fs;
 
-      expect(copyTpl).toHaveBeenCalledOnce();
-      const [firsCall] = (copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+      expect(copyTpl).toHaveBeenCalledTimes(1);
+      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_DATA]).toBe(getPathReturn);
     });
 
@@ -578,8 +580,8 @@ describe('generators.Base (actions/fs)', () => {
       gen.renderTemplate(source, destination, data);
       const { copyTpl } = gen.fs;
 
-      expect(copyTpl).toHaveBeenCalledOnce();
-      const [firsCall] = (copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+      expect(copyTpl).toHaveBeenCalledTimes(1);
+      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_FROM]).toBe(path.join(...source));
       expect(firsCall[ARG_TO]).toBe(path.join(...destination));
       expect(firsCall[ARG_DATA]).toBe(data);
@@ -591,29 +593,29 @@ describe('generators.Base (actions/fs)', () => {
     const getPathReturn = { foo: 'bar' };
 
     beforeEach(() => {
-      vi.spyOn(gen, 'sourceRoot').mockReturnValue('');
-      vi.spyOn(gen, 'destinationRoot').mockReturnValue('');
-      vi.spyOn(gen.config, 'getAll').mockReturnValue(getAllReturn);
-      vi.spyOn(gen.config, 'getPath').mockReturnValue(getPathReturn);
+      exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
+      exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
+      exnode.spyOn(gen.config, 'getAll').mockReturnValue(getAllReturn);
+      exnode.spyOn(gen.config, 'getPath').mockReturnValue(getPathReturn);
 
       for (const op of ['copyTplAsync'] as const) {
         const returnValue = randomString();
         // @ts-expect-error testing only
-        vi.spyOn(gen.fs, op).mockReturnValue(returnValue);
+        exnode.spyOn(gen.fs, op).mockReturnValue(returnValue);
         returns[op] = returnValue;
       }
     });
 
     afterEach(() => {
-      vi.restoreAllMocks();
+      exnode.restoreAllMocks();
     });
 
     it('gets default data from config', () => {
       gen.renderTemplateAsync('a', 'b');
       const { copyTplAsync } = gen.fs;
 
-      expect(copyTplAsync).toHaveBeenCalledOnce();
-      const [firsCall] = (copyTplAsync as ReturnType<typeof vi.fn>).mock.calls;
+      expect(copyTplAsync).toHaveBeenCalledTimes(1);
+      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_DATA]).toBe(getAllReturn);
     });
 
@@ -621,8 +623,8 @@ describe('generators.Base (actions/fs)', () => {
       await gen.renderTemplateAsync('a', 'b', 'test');
       const { copyTplAsync } = gen.fs;
 
-      expect(copyTplAsync).toHaveBeenCalledOnce();
-      const [firsCall] = (copyTplAsync as ReturnType<typeof vi.fn>).mock.calls;
+      expect(copyTplAsync).toHaveBeenCalledTimes(1);
+      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_DATA]).toBe(getPathReturn);
     });
 
@@ -634,8 +636,8 @@ describe('generators.Base (actions/fs)', () => {
       gen.renderTemplateAsync(source, destination, data);
       const { copyTplAsync } = gen.fs;
 
-      expect(copyTplAsync).toHaveBeenCalledOnce();
-      const [firsCall] = (copyTplAsync as ReturnType<typeof vi.fn>).mock.calls;
+      expect(copyTplAsync).toHaveBeenCalledTimes(1);
+      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_FROM]).toBe(path.join(...source));
       expect(firsCall[ARG_TO]).toBe(path.join(...destination));
       expect(firsCall[ARG_DATA]).toBe(data);
@@ -644,19 +646,19 @@ describe('generators.Base (actions/fs)', () => {
 
   describe('#renderTemplates', () => {
     beforeEach(() => {
-      vi.spyOn(gen, 'sourceRoot').mockReturnValue('');
-      vi.spyOn(gen, 'destinationRoot').mockReturnValue('');
+      exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
+      exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
 
       for (const op of ['copyTpl'] as const) {
         const returnValue = randomString();
         // @ts-expect-error testing only
-        vi.spyOn(gen.fs, op).mockReturnValue(returnValue);
+        exnode.spyOn(gen.fs, op).mockReturnValue(returnValue);
         returns[op] = returnValue;
       }
     });
 
     afterEach(() => {
-      vi.restoreAllMocks();
+      exnode.restoreAllMocks();
     });
 
     it('handles 1 template', () => {
@@ -667,7 +669,7 @@ describe('generators.Base (actions/fs)', () => {
       const { copyTpl } = gen.fs;
       expect(copyTpl).toHaveBeenCalledTimes(1);
 
-      const [firsCall] = (copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_FROM]).toBe(passedArg1);
       expect(firsCall[ARG_TO]).toBe(passedArg1);
       expect(firsCall[ARG_DATA]).toBe(data);
@@ -695,12 +697,12 @@ describe('generators.Base (actions/fs)', () => {
       const { copyTpl } = gen.fs;
       expect(copyTpl).toHaveBeenCalledTimes(2);
 
-      const [firsCall] = (copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_FROM]).toBe(passedArg1);
       expect(firsCall[ARG_TO]).toBe(passedArg1);
       expect(firsCall[ARG_DATA]).toBe(data);
 
-      const [, secondCall] = (copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+      const [, secondCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
       expect(secondCall[ARG_FROM]).toBe(secondCallArg1);
       expect(secondCall[ARG_TO]).toBe(secondCallArg2);
       expect(secondCall[ARG_DATA]).toBe(data);
@@ -730,7 +732,7 @@ describe('generators.Base (actions/fs)', () => {
       const { copyTpl } = gen.fs;
       expect(copyTpl).toHaveBeenCalledTimes(1);
 
-      const [firsCall] = (copyTpl as ReturnType<typeof vi.fn>).mock.calls;
+      const [firsCall] = (copyTpl as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_FROM]).toBe(passedArg1);
       expect(firsCall[ARG_TO]).toBe(passedArg1);
       expect(firsCall[ARG_DATA]).toBe(data);
@@ -763,19 +765,19 @@ describe('generators.Base (actions/fs)', () => {
 
   describe('#renderTemplatesAsync', () => {
     beforeEach(() => {
-      vi.spyOn(gen, 'sourceRoot').mockReturnValue('');
-      vi.spyOn(gen, 'destinationRoot').mockReturnValue('');
+      exnode.spyOn(gen, 'sourceRoot').mockReturnValue('');
+      exnode.spyOn(gen, 'destinationRoot').mockReturnValue('');
 
       for (const op of ['copyTplAsync'] as const) {
         const returnValue = randomString();
         // @ts-expect-error testing only
-        vi.spyOn(gen.fs, op).mockReturnValue(returnValue);
+        exnode.spyOn(gen.fs, op).mockReturnValue(returnValue);
         returns[op] = returnValue;
       }
     });
 
     afterEach(() => {
-      vi.restoreAllMocks();
+      exnode.restoreAllMocks();
     });
 
     it('handles 1 template', () => {
@@ -786,7 +788,7 @@ describe('generators.Base (actions/fs)', () => {
       const { copyTplAsync } = gen.fs;
       expect(copyTplAsync).toHaveBeenCalledTimes(1);
 
-      const [firsCall] = (copyTplAsync as ReturnType<typeof vi.fn>).mock.calls;
+      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_FROM]).toBe(passedArg1);
       expect(firsCall[ARG_TO]).toBe(passedArg1);
       expect(firsCall[ARG_DATA]).toBe(data);
@@ -814,12 +816,12 @@ describe('generators.Base (actions/fs)', () => {
       const { copyTplAsync } = gen.fs;
       expect(copyTplAsync).toHaveBeenCalledTimes(2);
 
-      const [firsCall] = (copyTplAsync as ReturnType<typeof vi.fn>).mock.calls;
+      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_FROM]).toBe(passedArg1);
       expect(firsCall[ARG_TO]).toBe(passedArg1);
       expect(firsCall[ARG_DATA]).toBe(data);
 
-      const [, secondCall] = (copyTplAsync as ReturnType<typeof vi.fn>).mock.calls;
+      const [, secondCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
       expect(secondCall[ARG_FROM]).toBe(secondCallArg1);
       expect(secondCall[ARG_TO]).toBe(secondCallArg2);
       expect(secondCall[ARG_DATA]).toBe(data);
@@ -849,7 +851,7 @@ describe('generators.Base (actions/fs)', () => {
       const { copyTplAsync } = gen.fs;
       expect(copyTplAsync).toHaveBeenCalledTimes(1);
 
-      const [firsCall] = (copyTplAsync as ReturnType<typeof vi.fn>).mock.calls;
+      const [firsCall] = (copyTplAsync as ReturnType<typeof exnode.fn>).mock.calls;
       expect(firsCall[ARG_FROM]).toBe(passedArg1);
       expect(firsCall[ARG_TO]).toBe(passedArg1);
       expect(firsCall[ARG_DATA]).toBe(data);
@@ -883,7 +885,7 @@ describe('generators.Base (actions/fs)', () => {
     it('deletes the source relative to the destination root', () => {
       const generator = new Base({ env: createEnv(), resolved: 'unknown', help: true });
       const destinationRoot = path.join(process.cwd(), `move-destination-${randomString()}`);
-      const destinationRootStub = vi.spyOn(generator, 'destinationRoot').mockReturnValue(destinationRoot);
+      const destinationRootStub = exnode.spyOn(generator, 'destinationRoot').mockReturnValue(destinationRoot);
 
       try {
         generator.writeDestination('a.txt', 'foo');

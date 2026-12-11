@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'expect-node';
 import { simpleGit } from 'simple-git';
 import helpers from 'yeoman-test';
-import Generator from '../src/index.js';
+import Generator from '../src/index.ts';
 
 /* eslint max-nested-callbacks: ["warn", 5] */
 

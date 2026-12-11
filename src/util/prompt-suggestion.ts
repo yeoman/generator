@@ -1,6 +1,6 @@
 import assert from 'node:assert';
 import type { PromptAnswers, PromptQuestion } from '../questions.js';
-import type Storage from './storage.js';
+import type Storage from './storage.ts';
 
 const getChoices = <A extends PromptAnswers = PromptAnswers>(question: PromptQuestion<A>) => {
   // eslint-disable-next-line @typescript-eslint/ban-ts-comment

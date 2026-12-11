@@ -2,12 +2,12 @@ import { readFileSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it } from 'expect-node';
 import { MemFsEditor } from 'mem-fs-editor';
 import Environment from 'yeoman-environment';
 import helpers from 'yeoman-test';
 import { TestAdapter } from '@yeoman/adapter/testing';
-import Base from './utils.js';
+import Base from './utils.ts';
 import type { BaseFeatures } from '../src/types.js';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');

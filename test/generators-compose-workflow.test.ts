@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, exnode, expect, it } from 'expect-node';
 import { TestAdapter } from '@yeoman/adapter/testing';
 import Environment from 'yeoman-environment';
 import helpers from 'yeoman-test';
-import Base from './utils.js';
+import Base from './utils.ts';
 
 const createEnv = () => new Environment({ skipInstall: true, adapter: new TestAdapter() });
 
@@ -15,23 +15,23 @@ describe('Multiples generators', () => {
   let dummy: Base;
   let dummy2: Base;
 
-  let spyExec: ReturnType<typeof vi.fn>;
-  let spyExec1: ReturnType<typeof vi.fn>;
-  let spyInit1: ReturnType<typeof vi.fn>;
-  let spyWrite1: ReturnType<typeof vi.fn>;
-  let spyEnd1: ReturnType<typeof vi.fn>;
-  let spyExec2: ReturnType<typeof vi.fn>;
-  let spyInit2: ReturnType<typeof vi.fn>;
-  let spyWrite2: ReturnType<typeof vi.fn>;
-  let spyEnd2: ReturnType<typeof vi.fn>;
-  let spyExec3: ReturnType<typeof vi.fn>;
+  let spyExec: ReturnType<typeof exnode.fn>;
+  let spyExec1: ReturnType<typeof exnode.fn>;
+  let spyInit1: ReturnType<typeof exnode.fn>;
+  let spyWrite1: ReturnType<typeof exnode.fn>;
+  let spyEnd1: ReturnType<typeof exnode.fn>;
+  let spyExec2: ReturnType<typeof exnode.fn>;
+  let spyInit2: ReturnType<typeof exnode.fn>;
+  let spyWrite2: ReturnType<typeof exnode.fn>;
+  let spyEnd2: ReturnType<typeof exnode.fn>;
+  let spyExec3: ReturnType<typeof exnode.fn>;
 
   beforeEach(async () => {
     await helpers.prepareTemporaryDir().run();
 
     env = createEnv();
     Dummy = class extends Base {};
-    spyExec = vi.fn();
+    spyExec = exnode.fn();
     Dummy.prototype.exec = spyExec;
   });
 
@@ -43,10 +43,10 @@ describe('Multiples generators', () => {
         env: env,
       });
 
-      spyExec1 = vi.fn();
-      spyInit1 = vi.fn();
-      spyWrite1 = vi.fn();
-      spyEnd1 = vi.fn();
+      spyExec1 = exnode.fn();
+      spyInit1 = exnode.fn();
+      spyWrite1 = exnode.fn();
+      spyEnd1 = exnode.fn();
 
       const GenCompose1 = class extends Base {};
       GenCompose1.prototype.exec = spyExec1;
@@ -54,10 +54,10 @@ describe('Multiples generators', () => {
       GenCompose1.prototype.writing = spyWrite1;
       GenCompose1.prototype.end = spyEnd1;
 
-      spyExec2 = vi.fn();
-      spyInit2 = vi.fn();
-      spyWrite2 = vi.fn();
-      spyEnd2 = vi.fn();
+      spyExec2 = exnode.fn();
+      spyInit2 = exnode.fn();
+      spyWrite2 = exnode.fn();
+      spyEnd2 = exnode.fn();
 
       const GenCompose2 = class extends Base {};
       GenCompose2.prototype.exec = spyExec2;
@@ -72,7 +72,7 @@ describe('Multiples generators', () => {
     it('runs multiple composed generators', async () => {
       await dummy.composeWith(['composed:gen', 'composed:gen2']);
 
-      const runSpy = vi.spyOn(dummy, 'run');
+      const runSpy = exnode.spyOn(dummy, 'run');
 
       // I use a setTimeout here just to make sure composeWith() doesn't start the
       // generator before the base one is ran.
@@ -86,7 +86,7 @@ describe('Multiples generators', () => {
     it('runs multiple composed generators (reverse)', async () => {
       await dummy.composeWith(['composed:gen2', 'composed:gen']);
 
-      const runSpy = vi.spyOn(dummy, 'run');
+      const runSpy = exnode.spyOn(dummy, 'run');
       await dummy.run();
       expect(spyInit2.mock.invocationCallOrder[0]).toBeGreaterThan(runSpy.mock.invocationCallOrder[0]);
       expect(spyInit1.mock.invocationCallOrder[0]).toBeGreaterThan(spyInit2.mock.invocationCallOrder[0]);
@@ -95,8 +95,8 @@ describe('Multiples generators', () => {
     });
 
     it('runs 3 composed generators', async () => {
-      spyExec3 = vi.fn();
-      const spyInit3 = vi.fn();
+      spyExec3 = exnode.fn();
+      const spyInit3 = exnode.fn();
       const GenCompose3 = class extends Base {};
       GenCompose3.prototype.exec = spyExec3;
       GenCompose3.prototype.initializing = spyInit3;
@@ -105,7 +105,7 @@ describe('Multiples generators', () => {
 
       await dummy.composeWith(['composed:gen', 'composed:gen2', 'composed:gen3']);
 
-      const runSpy = vi.spyOn(dummy, 'run');
+      const runSpy = exnode.spyOn(dummy, 'run');
       await dummy.run();
       expect(spyInit1.mock.invocationCallOrder[0]).toBeGreaterThan(runSpy.mock.invocationCallOrder[0]);
       expect(spyInit2.mock.invocationCallOrder[0]).toBeGreaterThan(spyInit1.mock.invocationCallOrder[0]);
@@ -119,9 +119,9 @@ describe('Multiples generators', () => {
       new Promise<void>(done => {
         const Dummy2 = class extends Dummy {};
 
-        const writingSpy1 = vi.fn();
-        const writingSpy2 = vi.fn();
-        const endSpy = vi.fn();
+        const writingSpy1 = exnode.fn();
+        const writingSpy2 = exnode.fn();
+        const endSpy = exnode.fn();
         Dummy2.prototype.end = endSpy;
 
         Dummy2.prototype.writing = {
@@ -142,7 +142,7 @@ describe('Multiples generators', () => {
           env: env,
         });
 
-        const runSpy = vi.spyOn(dummy2, 'run');
+        const runSpy = exnode.spyOn(dummy2, 'run');
 
         // I use a setTimeout here just to make sure composeWith() doesn't start the
         // generator before the base one is ran.
@@ -168,10 +168,10 @@ describe('Multiples generators', () => {
       new Promise<void>(done => {
         const Dummy2 = class extends Dummy {};
 
-        const writingSpy1 = vi.fn();
-        const writingSpy2 = vi.fn();
-        const writingSpy3 = vi.fn();
-        const endSpy = vi.fn();
+        const writingSpy1 = exnode.fn();
+        const writingSpy2 = exnode.fn();
+        const writingSpy3 = exnode.fn();
+        const endSpy = exnode.fn();
 
         Dummy2.prototype.end = endSpy;
         Dummy2.prototype.writing = {
@@ -198,7 +198,7 @@ describe('Multiples generators', () => {
           env: env,
         });
 
-        const runSpy = vi.spyOn(dummy2, 'run');
+        const runSpy = exnode.spyOn(dummy2, 'run');
 
         // I use a setTimeout here just to make sure composeWith() doesn't start the
         // generator before the base one is ran.
@@ -228,7 +228,7 @@ describe('Multiples generators', () => {
         await this.composeWith('composed:gen2');
       }
     };
-    const writingSpy1 = vi.fn();
+    const writingSpy1 = exnode.fn();
     Generator.prototype.writing = {
       compose1() {
         writingSpy1();
@@ -240,7 +240,7 @@ describe('Multiples generators', () => {
         await this.composeWith('composed:gen3');
       }
     };
-    const writingSpy2 = vi.fn();
+    const writingSpy2 = exnode.fn();
     Generator2.prototype.writing = {
       compose2() {
         writingSpy2();
@@ -248,7 +248,7 @@ describe('Multiples generators', () => {
     };
 
     const Generator3 = class extends Base {};
-    const writingSpy3 = vi.fn();
+    const writingSpy3 = exnode.fn();
     Generator3.prototype.writing = {
       compose3() {
         writingSpy3();

@@ -1,5 +1,5 @@
 import assert from 'node:assert';
-import { cloneDeep, escapeKey, get, merge, set, defaults as setDefaults } from './object.js';
+import { cloneDeep, escapeKey, get, merge, set, defaults as setDefaults } from './object.ts';
 import sortKeys from 'sort-keys';
 import type { Get } from 'type-fest';
 import type { MemFsEditor } from 'mem-fs-editor';

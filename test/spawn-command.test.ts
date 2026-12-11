@@ -2,15 +2,22 @@ import { existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
-import Generator from './utils.js';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { execa, execaSync } from 'execa';
+import { afterEach, beforeEach, describe, exnode, expect, it } from 'expect-node';
+import type Generator from './utils.ts';
+import type * as Execa from 'execa';
 
-vi.mock('execa', async importOriginal => ({
-  ...(await importOriginal()),
-  execa: vi.fn(),
-  execaSync: vi.fn(),
-}));
+// Mocked before the generator is imported, and the modules of the project imported again: a worker may have imported
+// them for another test file.
+const { execa, execaSync } = await exnode.mock(
+  'execa',
+  async (importOriginal: () => Promise<typeof Execa>) => ({
+    ...(await importOriginal()),
+    execa: exnode.fn(),
+    execaSync: exnode.fn(),
+  }),
+  { reimport: true },
+);
+const { default: TestGenerator } = await import('./utils.ts');
 
 describe('generators.Base (actions/spawn-command)', () => {
   let testGenerator: Generator;
@@ -20,12 +27,12 @@ describe('generators.Base (actions/spawn-command)', () => {
   beforeEach(async () => {
     temporaryDir = mkdtempSync(path.join(tmpdir(), 'yeoman-spawn-'));
     destinationRoot = path.join(temporaryDir, 'destination', 'path');
-    testGenerator = new Generator({ help: true, namespace: 'foo', resolved: 'unknown' });
-    testGenerator.destinationRoot = vi.fn().mockReturnValue(destinationRoot);
+    testGenerator = new TestGenerator({ help: true, namespace: 'foo', resolved: 'unknown' });
+    testGenerator.destinationRoot = exnode.fn<() => string>().mockReturnValue(destinationRoot);
   });
 
   afterEach(() => {
-    vi.restoreAllMocks();
+    exnode.restoreAllMocks();
     rmSync(temporaryDir, { recursive: true, force: true });
   });
 
@@ -62,7 +69,7 @@ describe('generators.Base (actions/spawn-command)', () => {
     });
 
     it('opts given are passed to spawnCommand', () => {
-      const spawnSpy = vi.spyOn(testGenerator, 'spawnCommand');
+      const spawnSpy = exnode.spyOn(testGenerator, 'spawnCommand');
       testGenerator.spawnCommand('foo', { verbose: 'short' });
       expect(spawnSpy).toHaveBeenCalledWith('foo', { verbose: 'short' });
     });
@@ -145,7 +152,7 @@ describe('generators.Base (actions/spawn-command)', () => {
     });
 
     it('opts given are passed to spawnCommandSync', () => {
-      const spawnSyncSpy = vi.spyOn(testGenerator, 'spawnCommandSync');
+      const spawnSyncSpy = exnode.spyOn(testGenerator, 'spawnCommandSync');
       testGenerator.spawnCommandSync('foo', { verbose: 'short' });
       expect(spawnSyncSpy).toHaveBeenCalledWith('foo', { verbose: 'short' });
     });

@@ -7,13 +7,13 @@ import { fileURLToPath } from 'node:url';
 import { createRequire } from 'node:module';
 import process from 'node:process';
 import { Buffer } from 'node:buffer';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, exnode, expect, it } from 'expect-node';
 import { passthrough } from '@yeoman/transform';
 import Environment, { type EnvironmentOptions } from 'yeoman-environment';
 import helpers from 'yeoman-test';
 import { TestAdapter } from '@yeoman/adapter/testing';
-import type { TestGeneratorOptions } from './utils.js';
-import Base from './utils.js';
+import type { TestGeneratorOptions } from './utils.ts';
+import Base from './utils.ts';
 import type { BaseFeatures } from '../src/types.js';
 
 const require = createRequire(import.meta.url);
@@ -42,7 +42,7 @@ describe('Base', () => {
 
     mkdirSync(resolveddir, { recursive: true });
     Dummy = class extends Base {};
-    Dummy.prototype.exec = vi.fn();
+    Dummy.prototype.exec = exnode.fn();
 
     dummy = new Dummy(['bar', 'baz', 'bom'], {
       foo: false,
@@ -234,23 +234,23 @@ describe('Base', () => {
   describe('#run()', () => {
     let TestGenerator: typeof Base;
     let testGen: Base;
-    let execSpy: ReturnType<typeof vi.fn>;
+    let execSpy: ReturnType<typeof exnode.fn>;
     beforeEach(() => {
       TestGenerator = class extends Base {};
       Object.assign(TestGenerator.prototype, {
-        _beforeQueue: vi.fn(),
-        exec: vi.fn(),
-        exec2: vi.fn(),
-        exec3: vi.fn(),
-        _private: vi.fn(),
-        '#composed': vi.fn(),
+        _beforeQueue: exnode.fn(),
+        exec: exnode.fn(),
+        exec2: exnode.fn(),
+        exec3: exnode.fn(),
+        _private: exnode.fn(),
+        '#composed': exnode.fn(),
         prompting: {
-          m1: vi.fn(),
-          m2: vi.fn(),
-          _private: vi.fn(),
+          m1: exnode.fn(),
+          m2: exnode.fn(),
+          _private: exnode.fn(),
           prop: 'foo',
         },
-        initializing: vi.fn(),
+        initializing: exnode.fn(),
       });
       execSpy = TestGenerator.prototype.exec;
 
@@ -272,13 +272,13 @@ describe('Base', () => {
 
     it('should call _beforeQueue', async () => {
       await testGen.queueTasks();
-      expect(testGen._beforeQueue).toHaveBeenCalledOnce();
+      expect(testGen._beforeQueue).toHaveBeenCalledTimes(1);
     });
 
     it('run prototype methods (not instances one)', () => {
-      testGen.exec = vi.fn();
+      testGen.exec = exnode.fn();
       return testGen.run().then(() => {
-        expect(execSpy).toHaveBeenCalledOnce();
+        expect(execSpy).toHaveBeenCalledTimes(1);
         expect(testGen.exec).toHaveBeenCalledTimes(0);
       });
     });
@@ -315,7 +315,7 @@ describe('Base', () => {
 
     it('stop queue processing once an error is thrown', () => {
       const error = new Error('Some error');
-      const spy = vi.fn();
+      const spy = exnode.fn();
 
       Object.assign(TestGenerator.prototype, {
         throwing: () => {
@@ -324,15 +324,15 @@ describe('Base', () => {
         afterError: spy,
       });
 
-      testGen.on('error', vi.fn());
+      testGen.on('error', exnode.fn());
       return testGen.run().catch(error_ => {
         expect(error_).toBe(error);
       });
     });
 
     it('handle function returning promises as asynchronous', () => {
-      const spy1 = vi.fn();
-      const spy2 = vi.fn();
+      const spy1 = exnode.fn();
+      const spy2 = exnode.fn();
 
       Object.assign(TestGenerator.prototype, {
         first: async () =>
@@ -396,7 +396,7 @@ describe('Base', () => {
       class Generator extends Base {}
 
       Object.defineProperty(Generator.prototype, 'nonenumerable', {
-        value: vi.fn(),
+        value: exnode.fn(),
         configurable: true,
         writable: true,
       });
@@ -426,8 +426,8 @@ describe('Base', () => {
 
     it('run methods in a queue hash', () => {
       return testGen.run().then(() => {
-        expect(TestGenerator.prototype.prompting.m1).toHaveBeenCalledOnce();
-        expect(TestGenerator.prototype.prompting.m2).toHaveBeenCalledOnce();
+        expect(TestGenerator.prototype.prompting.m1).toHaveBeenCalledTimes(1);
+        expect(TestGenerator.prototype.prompting.m2).toHaveBeenCalledTimes(1);
       });
     });
 
@@ -520,8 +520,8 @@ describe('Base', () => {
 
     it('can start over the generator', () =>
       new Promise<void>(done => {
-        const spy1 = vi.fn();
-        const spy2 = vi.fn();
+        const spy1 = exnode.fn();
+        const spy2 = exnode.fn();
 
         Object.assign(TestGenerator.prototype, {
           cancel(this: Base) {
@@ -540,14 +540,14 @@ describe('Base', () => {
 
         testGen.run().then(() => {
           expect(spy1).toHaveBeenCalledTimes(2);
-          expect(spy2).toHaveBeenCalledOnce();
+          expect(spy2).toHaveBeenCalledTimes(1);
           done();
         });
       }));
 
     it('can queue a method again', () =>
       new Promise<void>(done => {
-        const spy1 = vi.fn();
+        const spy1 = exnode.fn();
 
         Object.assign(TestGenerator.prototype, {
           cancel(this: Base) {
@@ -574,12 +574,12 @@ describe('Base', () => {
     beforeEach(() => {
       TestGenerator = class extends Base {};
       Object.assign(TestGenerator.prototype, {
-        beforeQueue: vi.fn(),
-        _private: vi.fn(),
-        '#composed': vi.fn(),
-        composed: vi.fn(),
-        '#initializing': vi.fn(),
-        initializing: vi.fn(),
+        beforeQueue: exnode.fn(),
+        _private: exnode.fn(),
+        '#composed': exnode.fn(),
+        composed: exnode.fn(),
+        '#initializing': exnode.fn(),
+        initializing: exnode.fn(),
       });
 
       testGen = new TestGenerator(
@@ -596,16 +596,16 @@ describe('Base', () => {
 
     it('should run hashtag prefixed method', async () => {
       await testGen.run();
-      expect(TestGenerator.prototype['#composed']).toHaveBeenCalledOnce();
+      expect(TestGenerator.prototype['#composed']).toHaveBeenCalledTimes(1);
       expect(TestGenerator.prototype.composed).not.toHaveBeenCalled();
-      expect(TestGenerator.prototype['#initializing']).toHaveBeenCalledOnce();
+      expect(TestGenerator.prototype['#initializing']).toHaveBeenCalledTimes(1);
       expect(TestGenerator.prototype.initializing).not.toHaveBeenCalled();
       expect(TestGenerator.prototype._private).not.toHaveBeenCalled();
     });
 
     it('should call beforeQueue', async () => {
       await testGen.queueTasks();
-      expect(testGen.beforeQueue).toHaveBeenCalledOnce();
+      expect(testGen.beforeQueue).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -861,7 +861,7 @@ describe('Base', () => {
       };
       dummy.registerPriorities([priority]);
 
-      const task = vi.fn();
+      const task = exnode.fn();
       dummy.executeTask({
         queueName: 'dummy#initializing',
         method: task,
@@ -969,7 +969,7 @@ describe('Base', () => {
   });
 
   describe('#composeWith()', () => {
-    let spy: ReturnType<typeof vi.fn>;
+    let spy: ReturnType<typeof exnode.fn>;
     let GenCompose: typeof Base;
     beforeEach(() => {
       dummy = new Dummy([], {
@@ -981,7 +981,7 @@ describe('Base', () => {
         'skip-cache': true,
       });
 
-      spy = vi.fn();
+      spy = exnode.fn();
       GenCompose = class extends Base {};
       GenCompose.prototype.exec = spy;
       env.register(GenCompose, { namespace: 'composed:gen' });
@@ -994,7 +994,7 @@ describe('Base', () => {
     it('runs the composed generators', async () => {
       await dummy.composeWith('composed:gen');
 
-      const runSpy = vi.spyOn(dummy, 'run');
+      const runSpy = exnode.spyOn(dummy, 'run');
       await dummy.run();
       expect(spy.mock.invocationCallOrder[0]).toBeGreaterThan(runSpy.mock.invocationCallOrder[0]);
     });
@@ -1013,7 +1013,7 @@ describe('Base', () => {
 
     it('passes the namespace and the path of the composed Generator class in the compose options', async () => {
       const stubPath = path.join(_dirname, 'fixtures/generator-mocha');
-      const composeWith = vi.spyOn(env, 'composeWith');
+      const composeWith = exnode.spyOn(env, 'composeWith');
 
       await dummy.composeWith({
         Generator: GenCompose,
@@ -1071,7 +1071,7 @@ describe('Base', () => {
       let resolvedStub: string;
       let LocalDummy: typeof Base;
       beforeEach(async () => {
-        spy = vi.fn();
+        spy = exnode.fn();
         dummy.resolved = _filename;
         stubPath = './fixtures/generator-mocha';
         resolvedStub = require.resolve(stubPath);
@@ -1180,12 +1180,12 @@ describe('Base', () => {
 
   describe('#config', () => {
     it('provide a storage instance', async () => {
-      const module = await import('../src/util/storage.js');
+      const module = await import('../src/util/storage.ts');
       expect(dummy.config instanceof module.default).toBeTruthy();
     });
 
     it('is updated when destinationRoot change', () => {
-      const getStorageSpy = vi.spyOn(Dummy.prototype, '_getStorage');
+      const getStorageSpy = exnode.spyOn(Dummy.prototype, '_getStorage');
       dummy.destinationRoot('foo');
 
       dummy.config;
@@ -1212,7 +1212,7 @@ describe('Base', () => {
     });
 
     it('checks a path inside the root without resolving it', () => {
-      const relative = vi.spyOn(path, 'relative');
+      const relative = exnode.spyOn(path, 'relative');
       try {
         expect(dummy.templatePath('dir', 'bar.js')).toBe(path.join(dummy.sourceRoot(), 'dir', 'bar.js'));
         expect(dummy.templatePath(dummy.sourceRoot())).toBe(dummy.sourceRoot());
@@ -1225,7 +1225,7 @@ describe('Base', () => {
 
     it('does not check the root with allowTemplatesOutsideRoot feature', () => {
       const generator = new Dummy([], { env, resolved: 'foo/bar' }, { allowTemplatesOutsideRoot: true });
-      const relative = vi.spyOn(path, 'relative');
+      const relative = exnode.spyOn(path, 'relative');
       try {
         expect(generator.templatePath(outsidePath)).toBe(outsidePath);
         expect(relative).not.toHaveBeenCalled();
@@ -1450,7 +1450,7 @@ describe('Base', () => {
     beforeEach(() => {
       filepath = path.join(os.tmpdir(), '/yeoman-transform-stream/filea.txt');
       TestGenerator = class extends Base {};
-      Object.assign(TestGenerator.prototype, { exec: vi.fn() });
+      Object.assign(TestGenerator.prototype, { exec: exnode.fn() });
       testGen = new TestGenerator([], {
         resolved: 'generator-ember/all/index.js',
         namespace: 'dummy',
@@ -1506,7 +1506,7 @@ describe('Base', () => {
     });
 
     it('queues the transform streams without options', () => {
-      const queueTask = vi.spyOn(testGen, 'queueTask');
+      const queueTask = exnode.spyOn(testGen, 'queueTask');
       testGen.queueTransformStream(undefined, passthrough());
       expect(queueTask).toHaveBeenCalledWith(expect.objectContaining({ queueName: 'transform' }));
     });
@@ -1615,12 +1615,12 @@ describe('Base', () => {
 
     it('triggers end event after all generators methods are ran (#709)', () =>
       new Promise<void>(done => {
-        const endSpy = vi.fn();
+        const endSpy = exnode.fn();
         const GeneratorEnd = class extends Base {
           constructor(args?: string[], options?: TestGeneratorOptions) {
             super(args, options);
             this.on('end', () => {
-              expect(endSpy).toHaveBeenCalledOnce();
+              expect(endSpy).toHaveBeenCalledTimes(1);
               done();
             });
           }
@@ -1665,7 +1665,7 @@ describe('Base', () => {
     });
 
     it('returns generator name from meta getPackageJson', () => {
-      const getPackageJson = vi.fn().mockReturnValue({ name: 'generator-meta-name', version: '2.0.0' });
+      const getPackageJson = exnode.fn().mockReturnValue({ name: 'generator-meta-name', version: '2.0.0' });
       // The environment sets the meta after instantiation.
       dummy._meta = { namespace: 'dummy', getPackageJson };
 
@@ -1789,11 +1789,11 @@ describe('Base', () => {
         testQueue: 'This value',
       });
 
-      const queueTaskSpy = vi.spyOn(env, 'queueTask');
+      const queueTaskSpy = exnode.spyOn(env, 'queueTask');
       const noop = () => {};
       gen.queueMethod(noop, 'configuring', noop);
 
-      expect(env.queueTask).toHaveBeenCalledOnce();
+      expect(env.queueTask).toHaveBeenCalledTimes(1);
       expect('default').toBe(queueTaskSpy.mock.calls[0][0]);
     });
 
@@ -1806,7 +1806,7 @@ describe('Base', () => {
         testQueue: 'This value',
       });
 
-      const queueTaskSpy = vi.spyOn(env, 'queueTask');
+      const queueTaskSpy = exnode.spyOn(env, 'queueTask');
       const noop = () => {};
       const queueName = 'configuring';
       const tasks = {
@@ -1814,7 +1814,7 @@ describe('Base', () => {
       };
       gen.queueMethod(tasks, queueName, noop);
 
-      expect(env.queueTask).toHaveBeenCalledOnce();
+      expect(env.queueTask).toHaveBeenCalledTimes(1);
       expect(queueName).toBe(queueTaskSpy.mock.calls[0][0]);
     });
   });
@@ -1849,8 +1849,8 @@ describe('Base', () => {
         testQueue: 'This value',
       });
 
-      const queueTaskSpy = vi.spyOn(env, 'queueTask');
-      const method = vi.fn();
+      const queueTaskSpy = exnode.spyOn(env, 'queueTask');
+      const method = exnode.fn();
       const taskName = 'foo';
       const queueName = 'configuring';
       const arg = {};
@@ -1864,7 +1864,7 @@ describe('Base', () => {
         args: [arg],
       });
 
-      expect(env.queueTask).toHaveBeenCalledOnce();
+      expect(env.queueTask).toHaveBeenCalledTimes(1);
       expect(queueName).toBe(queueTaskSpy.mock.calls[0][0]);
       expect(queueTaskSpy.mock.calls[0][2]).toStrictEqual({
         once: taskName,
@@ -1872,7 +1872,7 @@ describe('Base', () => {
       });
 
       await gen.run();
-      expect(method).toHaveBeenCalledOnce();
+      expect(method).toHaveBeenCalledTimes(1);
       expect(arg).toBe(method.mock.calls[0][0]);
     });
 
@@ -1922,7 +1922,7 @@ describe('Base', () => {
         run: false,
       });
 
-      const secondTask = vi.fn();
+      const secondTask = exnode.fn();
       gen.queueTask({
         method: secondTask,
         queueName,
@@ -2057,15 +2057,15 @@ describe('Base', () => {
     });
 
     it('run custom priorities in correct order', () => {
-      const prePrompting1 = vi.fn();
-      const preConfiguring1 = vi.fn();
-      const preConfiguring2 = vi.fn();
-      const afterEnd = vi.fn();
+      const prePrompting1 = exnode.fn();
+      const preConfiguring1 = exnode.fn();
+      const preConfiguring2 = exnode.fn();
+      const afterEnd = exnode.fn();
 
-      const initializing = vi.fn();
-      const prompting = vi.fn();
-      const configuring = vi.fn();
-      const end = vi.fn();
+      const initializing = exnode.fn();
+      const prompting = exnode.fn();
+      const configuring = exnode.fn();
+      const end = exnode.fn();
 
       Object.assign(TestGenerator.prototype, {
         prePrompting1,
@@ -2097,9 +2097,9 @@ describe('Base', () => {
     });
 
     it('correctly run custom priority with once option', async () => {
-      const commonPreConfiguring = vi.fn();
-      const customPreConfiguring1 = vi.fn();
-      const customPreConfiguring2 = vi.fn();
+      const commonPreConfiguring = exnode.fn();
+      const customPreConfiguring1 = exnode.fn();
+      const customPreConfiguring2 = exnode.fn();
 
       Object.assign(TestGenerator.prototype, {
         get preConfiguring1() {
@@ -2131,9 +2131,9 @@ describe('Base', () => {
       });
 
       return testGen.run().then(() => {
-        expect(commonPreConfiguring).toHaveBeenCalledOnce();
-        expect(customPreConfiguring1).toHaveBeenCalledOnce();
-        expect(customPreConfiguring2).toHaveBeenCalledOnce();
+        expect(commonPreConfiguring).toHaveBeenCalledTimes(1);
+        expect(customPreConfiguring1).toHaveBeenCalledTimes(1);
+        expect(customPreConfiguring2).toHaveBeenCalledTimes(1);
       });
     });
   });
@@ -2217,7 +2217,7 @@ describe('Base', () => {
   });
 
   describe('#prompt', () => {
-    let promptSpy: ReturnType<typeof vi.spyOn>;
+    let promptSpy: ReturnType<typeof exnode.spyOn>;
     const input1Prompt = { type: 'input', name: 'prompt1', message: 'dummy' } as const;
     const input2Prompt = { type: 'input', name: 'prompt2', message: 'dummy' } as const;
     beforeEach(() => {
@@ -2227,7 +2227,7 @@ describe('Base', () => {
           prompt2: 'prompt2NewValue',
         },
       });
-      promptSpy = vi.spyOn(dummy.env.adapter, 'prompt');
+      promptSpy = exnode.spyOn(dummy.env.adapter, 'prompt');
       dummy.options.askAnswered = true;
       dummy.config.set('prompt1', 'prompt1Value');
       dummy.config.set('prompt2', 'prompt2Value');
@@ -2298,7 +2298,7 @@ describe('Base', () => {
       });
       expect(localGenerator._globalConfig).toBe(localGenerator.config);
 
-      const writeSpy = vi.spyOn(localGenerator.fs, 'write');
+      const writeSpy = exnode.spyOn(localGenerator.fs, 'write');
       const answers = await localGenerator.prompt([{ ...input1Prompt, store: true }]);
       expect(answers.prompt1).toBe('prompt1NewValue');
       expect(localGenerator.config.get('promptValues')).toEqual({ prompt1: 'prompt1NewValue' });
@@ -2384,7 +2384,7 @@ describe('Base', () => {
       /** The meta the environment gives, with the package.json of the generator package. */
       const metaWith = (packageJson?: unknown) => ({
         namespace: 'foo:app',
-        getPackageJson: vi.fn().mockReturnValue(packageJson),
+        getPackageJson: exnode.fn().mockReturnValue(packageJson),
       });
 
       it('are the default features', () => {
@@ -2490,8 +2490,8 @@ describe('Base', () => {
           it('are read only for a path outside the root, which each of them allows', () => {
             const generator = create({ allowTemplatesOutsideRoot: true, allowDestinationOutsideRoot: true });
             const packageGenerator = create({ allowPackageTemplates: true });
-            const features = vi.spyOn(generator, 'features', 'get');
-            const packageFeatures = vi.spyOn(packageGenerator, 'features', 'get');
+            const features = exnode.spyOn(generator, 'features', 'get');
+            const packageFeatures = exnode.spyOn(packageGenerator, 'features', 'get');
 
             expect(generator.templatePath('bar.js')).toBe(path.join(generator.sourceRoot(), 'bar.js'));
             expect(generator.destinationPath('bar.js')).toBe(path.join(generator.destinationRoot(), 'bar.js'));
@@ -2774,8 +2774,8 @@ describe('Base', () => {
       }
 
       const gen = new Gen([], { env });
-      const getTaskSources = vi.spyOn(gen, 'getTaskSourcesPropertyDescriptors');
-      const queueTask = vi.spyOn(env, 'queueTask');
+      const getTaskSources = exnode.spyOn(gen, 'getTaskSourcesPropertyDescriptors');
+      const queueTask = exnode.spyOn(env, 'queueTask');
       gen.queueOwnTasks({});
 
       expect(getTaskSources).toHaveBeenCalledTimes(1);

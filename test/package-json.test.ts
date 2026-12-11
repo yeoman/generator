@@ -1,10 +1,10 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, exnode, expect, it } from 'expect-node';
 import { lte as semverLte } from 'semver';
 import helpers from 'yeoman-test';
 import type { BaseEnvironment } from '@yeoman/types';
-import Generator from '../src/index.js';
+import Generator from '../src/index.ts';
 
 describe('Base#package-json', () => {
   let generator: Generator;
@@ -17,7 +17,7 @@ describe('Base#package-json', () => {
     generator = context.generator;
     // eslint-disable-next-line prefer-destructuring
     env = context.env;
-    generator.exec = vi.fn();
+    generator.exec = exnode.fn();
   });
 
   describe('_resolvePackageJsonDependencies()', () => {

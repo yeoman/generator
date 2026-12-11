@@ -1,9 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'expect-node';
 // The helpers are checked against lodash, which they replace.
 /* eslint-disable unicorn/prefer-structured-clone */
 // eslint-disable-next-line @typescript-eslint/no-restricted-imports
 import * as lodash from 'lodash-es';
-import { cloneDeep, defaults, escapeKey, get, merge, set } from '../src/util/object.js';
+import { cloneDeep, defaults, escapeKey, get, merge, set } from '../src/util/object.ts';
 
 const createObject = () => ({
   a: { b: [{ c: 1 }, { d: [2, 3] }], 'e.f': 'dotted', "g'h": 'quoted' },
