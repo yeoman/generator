@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
-import { beforeEach, describe, expect, it } from 'expect-node';
+import { mkdirSync } from 'node:fs';
+import path from 'node:path';
+import { beforeEach, describe, exnode, expect, it } from 'expect-node';
 import { simpleGit } from 'simple-git';
 import helpers from 'yeoman-test';
 import Generator from '../src/index.ts';
-
-/* eslint max-nested-callbacks: ["warn", 5] */
 
 describe('Base#user', () => {
   let user: Generator;
@@ -19,6 +19,10 @@ describe('Base#user', () => {
   });
 
   describe('.git', () => {
+    it('is the same at every read', () => {
+      expect(user.git).toBe(user.git);
+    });
+
     describe('.name()', () => {
       it('is the name used by git', async () => {
         expect(await user.git.name()).toBe('Yeoman');
@@ -30,29 +34,23 @@ describe('Base#user', () => {
         expect(await user.git.email()).toBe('yo@yeoman.io');
       });
     });
-  });
 
-  describe.skip('.github', () => {
-    describe('.username()', () => {
-      /*
-      Fetch mocking is not working as expected
-      beforeEach(() => {
-        nock('https://api.github.com')
-          .filteringPath(/q=[^&]*\/g, 'q=XXX')
-          .get('/search/users?q=XXX')
-          .times(1)
-          .reply(200, {
-            items: [{ login: 'mockname' }],
-          });
+    describe('without a name and an email configured', () => {
+      beforeEach(async () => {
+        // A repository of its own, and a home without the global config of git.
+        const home = path.resolve('home');
+        mkdirSync(home);
+        exnode.stubEnv('HOME', home);
+        user.destinationRoot('project');
+        await user.simpleGit.init();
       });
 
-      afterEach(() => {
-        nock.restore();
+      it('has no name', async () => {
+        expect(await user.git.name()).toBeUndefined();
       });
-      */
 
-      it('is the username used by GitHub', async () => {
-        expect(await user.github.username()).toBe('mockname');
+      it('has no email', async () => {
+        expect(await user.git.email()).toBeUndefined();
       });
     });
   });

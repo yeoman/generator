@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path, { dirname, join as pathJoin, resolve as pathResolve } from 'node:path';
 import os from 'node:os';
@@ -6,7 +6,6 @@ import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import type * as Lodash from 'lodash-es';
 import { satisfies as semverSatisfies, valid as semverValid } from 'semver';
-import { findUpSync } from 'find-up-simple';
 import chalk from 'chalk';
 import minimist from 'minimist';
 import createDebug from 'debug';
@@ -415,7 +414,7 @@ export class BaseGenerator<
 
     // The range of `engines['yeoman-environment']` of the package.json of the generator package overrides the required
     // version. Without the file of the generator, the lookup would find the package.json of the current folder.
-    const packageJson = this.#rootGeneratorPackageJson(path.isAbsolute(this.resolved ?? ''));
+    const packageJson = this.#rootGeneratorPackageJson(path.isAbsolute(this.resolved));
     this.checkEnvironmentVersion(
       packageJson?.engines?.['yeoman-environment'] ?? requiredEnvironmentVersion,
       this.options.skipCheckEnv ?? false,
@@ -981,17 +980,21 @@ export class BaseGenerator<
       return packageJson as PackageJson | undefined;
     }
 
-    let filePath = findUpSync('package.json', { cwd: this.resolved });
-    while (filePath) {
-      const { name, version, engines } = JSON.parse(readFileSync(filePath, 'utf8')) as PackageJson;
-      if (name || version) {
-        return { name, version, engines };
+    // Each folder from the resolved path up to the root, the root included.
+    let parent = path.resolve(this.resolved);
+    let folder: string;
+    do {
+      folder = parent;
+      const filePath = pathJoin(folder, 'package.json');
+      if (statSync(filePath, { throwIfNoEntry: false })?.isFile()) {
+        const { name, version, engines } = JSON.parse(readFileSync(filePath, 'utf8')) as PackageJson;
+        if (name || version) {
+          return { name, version, engines };
+        }
       }
 
-      const folder = dirname(filePath);
-      const parent = dirname(folder);
-      filePath = parent === folder ? undefined : findUpSync('package.json', { cwd: parent });
-    }
+      parent = dirname(folder);
+    } while (parent !== folder);
 
     return undefined;
   }
@@ -1235,7 +1238,8 @@ function applyMixins(destCtor: any, constructors: any[]) {
       Object.defineProperty(
         destCtor.prototype,
         name,
-        Object.getOwnPropertyDescriptor(sourceCtor.prototype, name) ?? Object.create(null),
+        // An own property of the prototype, so it has a descriptor.
+        Object.getOwnPropertyDescriptor(sourceCtor.prototype, name)!,
       );
     }
   }

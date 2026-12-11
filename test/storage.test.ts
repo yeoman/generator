@@ -1,29 +1,20 @@
 /* eslint-disable @typescript-eslint/ban-ts-comment */
 // @ts-nocheck
-import fs from 'node:fs';
 import os from 'node:os';
 import path, { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import process from 'node:process';
 import { type MemFsEditor, create as createMemFsEditor } from 'mem-fs-editor';
 import helpers from 'yeoman-test';
 import { type Store, create as createMemFs } from 'mem-fs';
 import Storage from '../src/util/storage.ts';
-import { afterEach, beforeEach, describe, expect, it } from 'expect-node';
+import { beforeEach, describe, expect, it } from 'expect-node';
 
 const _filename = fileURLToPath(import.meta.url);
 const _dirname = dirname(_filename);
 
 const tmpdir: string = path.join(os.tmpdir(), 'yeoman-storage');
 
-function rm(filepath: string) {
-  if (fs.existsSync(filepath)) {
-    fs.unlinkSync(filepath);
-  }
-}
-
 describe('Storage', () => {
-  let beforeDir: string;
   let storePath: string;
   let memFsInstance: Store;
   let editor: MemFsEditor;
@@ -33,20 +24,9 @@ describe('Storage', () => {
   });
 
   beforeEach(() => {
-    beforeDir = process.cwd();
     storePath = path.join(tmpdir, 'new-config.json');
     memFsInstance = createMemFs();
     editor = createMemFsEditor(memFsInstance);
-  });
-
-  afterEach(() => {
-    if (fs.existsSync(storePath)) {
-      const json = editor.read(storePath);
-      expect(json!.endsWith('\n').toBeTruthy());
-      expect(!json!.endsWith('\n\n').toBeTruthy());
-      rm(storePath);
-      process.chdir(beforeDir);
-    }
   });
 
   describe('.constructor()', () => {
@@ -88,13 +68,17 @@ describe('Storage', () => {
       expect(new Storage('other', editor, storePath).existed).toBe(false);
       expect(store.createStorage('child').existed).toBe(true);
     });
+
+    it('existed can be set', () => {
+      const store = new Storage('test', editor, storePath);
+      store.existed = true;
+      expect(store.existed).toBe(true);
+    });
   });
 
   it('a config path is required', () => {
-    expect(() => {
-      // @ts-expect-error invalid arguments
-      new Storage('yo').toThrow(editor);
-    });
+    // @ts-expect-error invalid arguments
+    expect(() => new Storage('yo', editor)).toThrow('A config filepath is required to create a storage');
   });
 
   describe('#get()', () => {
@@ -141,8 +125,14 @@ describe('Storage', () => {
       expect(store.get('john')).toBe('doe');
     });
 
-    it('throws when invalid JSON values are passed', () => {
-      expect(store.set.bind(this, 'foo', () => {})).toThrow();
+    it('set a value of a number key', () => {
+      store.set(1, 'one');
+      expect(store.get('1')).toBe('one');
+    });
+
+    it('throws on a key that is not a string, a number or an object', () => {
+      // @ts-expect-error invalid key
+      expect(() => store.set(true, 'value')).toThrow('key not supported boolean');
     });
 
     it('save on each changes', () => {
@@ -156,10 +146,6 @@ describe('Storage', () => {
       beforeEach(() => {
         storePath = path.join(tmpdir, 'setreturn.json');
         store = new Storage('test', editor, storePath);
-      });
-
-      afterEach(() => {
-        rm(storePath);
       });
 
       it('the saved value (with key)', () => {
@@ -291,10 +277,6 @@ describe('Storage', () => {
         store.set('foo', 'bar');
       });
 
-      afterEach(() => {
-        rm(storePath);
-      });
-
       it('the saved value when passed an empty object', () => {
         expect(store.defaults({})).toEqual({ foo: 'bar', val1: 1 });
       });
@@ -333,7 +315,7 @@ describe('Storage', () => {
     });
 
     it('should require an Object as argument', () => {
-      expect(() => store.defaults('foo')).toThrow();
+      expect(() => store.merge('foo')).toThrow('Storage `merge` method only accept objects');
     });
 
     describe('@return', () => {
@@ -342,10 +324,6 @@ describe('Storage', () => {
         store = new Storage('test', editor, storePath);
         store.set('val1', 1);
         store.set('foo', 'bar');
-      });
-
-      afterEach(() => {
-        rm(storePath);
       });
 
       it('should return the original object', () => {
@@ -399,6 +377,10 @@ describe('Storage', () => {
       expect(store.setPath('name.name', 'changed')).toBe('changed');
       expect(store.getPath('name.name')).toBe('changed');
       expect(store.get('name').name).toBe('changed');
+    });
+
+    it('#setPath() throws on a function value', () => {
+      expect(() => store.setPath('name', () => {})).toThrow("Storage value can't be a function");
     });
   });
 
@@ -601,6 +583,20 @@ describe('Storage', () => {
       });
     });
 
+    it('does not set nor delete a symbol property', () => {
+      const symbol = Symbol('symbol');
+      expect(Reflect.set(proxy, symbol, 'value')).toBe(false);
+      expect(Reflect.deleteProperty(proxy, symbol)).toBe(false);
+      expect(store.getAll()).toStrictEqual({ foo: 'bar' });
+    });
+
+    it('gives a property descriptor reading the store', () => {
+      const descriptor = Object.getOwnPropertyDescriptor(proxy, 'foo');
+      expect(descriptor).toMatchObject({ enumerable: true, configurable: true });
+      store.set('foo', 'changed');
+      expect(descriptor.get()).toBe('changed');
+    });
+
     it('works with delete operator', () => {
       store.set({ foo: 'bar', john: 'doe' });
       delete proxy.foo;
@@ -634,6 +630,9 @@ describe('Storage', () => {
       expect(store._cachedStore === undefined).toBeTruthy();
       store.get('foo');
       expect(store._cachedStore === undefined).toBeTruthy();
+      store.set('foo', 'changed');
+      expect(store._cachedStore === undefined).toBeTruthy();
+      expect(editor.readJSON(storePath).test.foo).toBe('changed');
     });
 
     it('creates children with the cache options', () => {
@@ -808,6 +807,13 @@ describe('Storage', () => {
     expect(() => store.existed).toThrow(/Could not parse JSON in file: .*Detail:/);
   });
 
+  for (const contents of ['[]', 'null', '"text"']) {
+    it(`throws on a storage file of ${contents}, which is not an object`, () => {
+      editor.write(storePath, contents);
+      expect(() => new Storage(editor, storePath).get('foo')).toThrow(`${storePath} is not a valid Storage`);
+    });
+  }
+
   describe('non sorted store', () => {
     let store: Storage;
 
@@ -874,6 +880,13 @@ describe('Storage', () => {
       const written = editor.readJSON(storePath) as any;
       expect(Object.keys(written.test)).toEqual(['array', 'bar', 'foo', 'object', 'other']);
       expect(Object.keys(written.test.object)).toEqual(['a', 'aa', 'b']);
+    });
+
+    it('should write a sorted file without a name', () => {
+      const store = new Storage(editor, storePath, { sorted: true });
+      store.set({ b: 'b', a: { d: 'd', c: 'c' } });
+      expect(Object.keys(editor.readJSON(storePath))).toEqual(['a', 'b', 'test']);
+      expect(Object.keys(editor.readJSON(storePath).a)).toEqual(['c', 'd']);
     });
 
     it('creates sorted children', () => {

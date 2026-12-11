@@ -46,6 +46,7 @@ const paths: Array<string | number | string[]> = [
   'empty',
   ['a', 'b', '0', 'c'],
   ['a.b'],
+  [],
   0,
 ];
 
@@ -151,6 +152,14 @@ describe('object helpers', () => {
       expect(merge({}, { date }).date).toBe(lodash.merge({}, { date }).date);
     });
 
+    it('does not merge a __proto__ key, like lodash', () => {
+      const source = JSON.parse('{ "__proto__": { "polluted": true }, "a": 1 }');
+      const target = merge({}, source);
+      expect(target).toEqual(lodash.merge({}, source));
+      expect(Object.getPrototypeOf(target)).toBe(Object.prototype);
+      expect(({} as any).polluted).toBeUndefined();
+    });
+
     it('merges into the target and does not change the sources', () => {
       const target = {};
       const source = { a: { b: [1] } };
@@ -170,6 +179,14 @@ describe('object helpers', () => {
       expect(copy.a.b).not.toBe(value.a.b);
       expect(copy.a.b[1]).not.toBe(value.a.b[1]);
       expect(copy[':app']).not.toBe(value[':app']);
+    });
+
+    it('copies an object without a prototype like lodash', () => {
+      const value = Object.assign(Object.create(null), { a: { b: 1 } });
+      const copy = cloneDeep(value);
+      expect(copy).toEqual(lodash.cloneDeep(value));
+      expect(Object.getPrototypeOf(copy)).toBeNull();
+      expect(copy.a).not.toBe(value.a);
     });
 
     it('copies the primitives like lodash', () => {

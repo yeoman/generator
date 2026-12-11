@@ -29,7 +29,8 @@ class GitUtil {
 }
 
 export abstract class GitMixin {
-  _git?: GitUtil;
+  // Declared only: the mixin is copied onto the prototype of the generator, its class fields are never initialized.
+  declare _git?: GitUtil;
 
   get git(): GitUtil {
     if (!this._git) {
