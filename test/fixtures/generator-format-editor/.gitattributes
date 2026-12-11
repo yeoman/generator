@@ -1,0 +1,2 @@
+# The templates are compared with LF line endings by the tests, on Windows too.
+* text eol=lf

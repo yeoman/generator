@@ -9,6 +9,7 @@ import type { PipelineOptions } from 'mem-fs';
 import type { MemFsEditorFile } from 'mem-fs-editor';
 import type { JsonValue, Merge } from 'type-fest';
 import type Storage from './util/storage.js';
+import type { FormatEditorFeature } from './util/format-editor.js';
 import type Generator from './index.js';
 
 export type StorageValue = JsonValue;
@@ -134,6 +135,21 @@ export type BaseFeatures = Merge<
      * Can be overridden per call using the `allowOutsideRoot` option.
      */
     allowDestinationOutsideRoot?: boolean;
+
+    /**
+     * @experimental
+     * Create the editor of the generator (`this.fs`) as a format editor of `@yeoman/format-editor`, a mem-fs-editor
+     * with render editors, which render the templates of `copyTpl` by file name pattern, and merge editors. The feature
+     * is the options of its `createFormatEditor()`: formats and editors are objects, so the feature is given to the
+     * constructor or by the features file of the package (the `#yeoman-features` import of its package.json).
+     * `@yeoman/format-editor` is an optional peer dependency of yeoman-generator, which loads it at runtime.
+     * The editor is created by the constructor: `customFeatures` and `setFeatures()` don't give it.
+     * The editors of every feature are registered, not only the ones of the feature used: the ones given to the
+     * constructor, as the ones a class adds to the features it gives to `super()`, then the ones of the features file,
+     * which replace the ones of a same pattern. `this.features.formatEditor` is the feature used, not all the editors.
+     * With the feature the templates get no context, whatever `templateContext`.
+     */
+    formatEditor?: FormatEditorFeature;
 
     /**
      * Do not provide lodash as the `_` property of the generator: reading it throws. lodash, which the property loads at

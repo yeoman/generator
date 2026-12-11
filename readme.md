@@ -71,6 +71,29 @@ export default generator => ({
 
 The features file is experimental and may change in a minor version.
 
+### Format editor (experimental)
+
+With the `formatEditor` feature, the editor of the generator (`this.fs`) is a format editor of [`@yeoman/format-editor`](https://github.com/yeoman/yeoman-api/tree/main/workspaces/format-editor) instead of a plain mem-fs-editor. It is a mem-fs-editor too, so nothing else changes: `renderTemplate()` and `copyTpl()` render each template with the render editor of its file name, and as mem-fs-editor does without one.
+
+The feature is the options of its `createFormatEditor()`: the formats, or the editors, by file name pattern. They are objects, so the feature is given by the features file of the package, or to the constructor:
+
+```js
+import { createEjsFormat } from '@yeoman/ejs-format';
+
+export default {
+  formatEditor: {
+    renderEditors: { '*.ejs': createEjsFormat() },
+  },
+};
+```
+
+- `@yeoman/format-editor` is an optional peer dependency of yeoman-generator, which loads it at runtime: the package that gives the feature installs it, and a generator of another package extending its class works without depending on it.
+- The templates get no context (`this`), whatever the `templateContext` feature: a template reads only its data. A format which takes a context is given one in its options, as `createEjsFormat({ renderOptions: { context: generator } })` in a features file exporting a function, and a `context` given in the `transformOptions` is still passed.
+- The editors of every `formatEditor` feature are registered, where any other feature is replaced: the ones given to the constructor first, then the ones of the features file, and the last editor registered for a pattern is used. So a class adds its editors in the features it gives to `super()`, and a package extending it declares more in its features file, and replaces the ones of the patterns it declares again: here the package comes over the constructor, unlike any other feature.
+- The editor is created by the constructor: the feature is the one given to it and of the features file, not of `customFeatures`.
+
+The feature is experimental and may change in a minor version.
+
 ### Environment version
 
 A package can declare the range of yeoman-environment versions its generators support in `engines['yeoman-environment']` of its `package.json`:

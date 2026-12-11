@@ -82,7 +82,9 @@
     "@typescript-eslint/parser": "^8.70.0",
     "@vitest/coverage-v8": "^5.0.0",
     "@yeoman/adapter": "^6.0.0",
+    "@yeoman/ejs-format": "^0.1.0",
     "@yeoman/eslint": "1.1.0",
+    "@yeoman/format-editor": "^0.1.0",
     "@yeoman/transform": "^3.0.0",
     "@yeoman/types": "^1.13.1",
     "cpy-cli": "^7.0.0",
@@ -98,11 +100,15 @@
   },
   "peerDependencies": {
     "@types/node": ">=20.19.35",
+    "@yeoman/format-editor": "^0.1.0",
     "@yeoman/types": "^1.1.1",
     "mem-fs": ">=4.0.0"
   },
   "peerDependenciesMeta": {
     "@types/node": {
+      "optional": true
+    },
+    "@yeoman/format-editor": {
       "optional": true
     }
   },
