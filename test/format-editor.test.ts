@@ -10,6 +10,7 @@ import helpers from 'yeoman-test';
 import { TestAdapter } from '@yeoman/adapter/testing';
 import Base from './utils.ts';
 import type { BaseFeatures } from '../src/types.js';
+import type { FormatEditorFeature } from '../src/index.ts';
 
 const fixtures = path.join(path.dirname(fileURLToPath(import.meta.url)), 'fixtures');
 const readPackage = (name: string) => {
@@ -104,6 +105,13 @@ describe('formatEditor feature', () => {
     expect(gen.readDestination('hello.txt')).toBe('Hello world <%= name %>\n');
     expect(gen.readDestination('shout.txt')).toBe('SHOUT world');
     expect(gen.fs.read('app.properties')).toBe('a=1\n');
+  });
+
+  it('is a feature of a type of the package entry', () => {
+    // A package declaring features gets a type it can name, as its declarations need.
+    const formatEditor: FormatEditorFeature = { renderEditors: {} };
+    const features: BaseFeatures = { formatEditor };
+    expect(features.formatEditor).toBe(formatEditor);
   });
 
   it('is created without the file of the generator', () => {

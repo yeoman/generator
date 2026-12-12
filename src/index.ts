@@ -7,6 +7,7 @@ import { existsSync, mkdirSync } from 'node:fs';
 export type * from './types.js';
 export type * from './questions.js';
 export type * from './util/storage.ts';
+export type { FormatEditorFeature } from './util/format-editor.ts';
 export { default as Storage } from './util/storage.ts';
 
 type SimpleGitWithConstants = SimpleGit & {
