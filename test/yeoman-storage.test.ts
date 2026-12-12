@@ -700,6 +700,11 @@ describe('YeomanStorage', () => {
       expect(editor.exists(linesPath)).toBe(false);
     });
 
+    it('existed of a missing file tells whether the empty value of its format has values', () => {
+      expect(new Storage(editor, linesPath, { format: linesFormat }).existed).toBe(true);
+      expect(new Storage(editor, linesPath, { format: { ...linesFormat, empty: () => ({}) } }).existed).toBe(false);
+    });
+
     it('reads and writes its format', () => {
       editor.write(linesPath, 'a=1\n');
       const store = new Storage(editor, linesPath, { format: linesFormat });

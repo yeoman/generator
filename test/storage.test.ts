@@ -457,6 +457,11 @@ describe('Storage', () => {
       pathStore.set('name', 'changed');
       expect(store.get('path').name).toBe('changed');
     });
+
+    it('creates children at the path of its name', () => {
+      pathStore.createStorage('child').set('name', 'value');
+      expect(store.get('path')).toEqual({ child: { name: 'value' } });
+    });
   });
 
   describe('#createProxy()', () => {
