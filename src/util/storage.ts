@@ -1,9 +1,8 @@
 import assert from 'node:assert';
 import { cloneDeep, escapeKey, get, merge, set, defaults as setDefaults } from './object.ts';
 import sortKeys from 'sort-keys';
-import type { Get } from 'type-fest';
 import type { MemFsEditor } from 'mem-fs-editor';
-import type { StorageTransform, StorageValue } from '../types.js';
+import type { GetPath, StorageTransform, StorageValue } from '../types.js';
 
 /**
  * Proxy handler for Storage
@@ -366,7 +365,7 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    * @param path  The path under which the value is stored.
    * @return The stored value. Any JSON valid type could be returned
    */
-  getPath<const KeyPath extends string>(path: KeyPath): Get<StorageRecord, KeyPath> {
+  getPath<const KeyPath extends string>(path: KeyPath): GetPath<StorageRecord, KeyPath> {
     return get(this.transformedStore(), path);
   }
 
@@ -412,7 +411,10 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    * @param val  Any valid JSON type value (String, Number, Array, Object).
    * @return val  Whatever was passed in as val.
    */
-  setPath<const KeyPath extends string>(path: KeyPath, value: Get<StorageValue, KeyPath>): Get<StorageValue, KeyPath> {
+  setPath<const KeyPath extends string>(
+    path: KeyPath,
+    value: GetPath<StorageValue, KeyPath>,
+  ): GetPath<StorageValue, KeyPath> {
     assert.ok(typeof value !== 'function', "Storage value can't be a function");
 
     const store = this._store;
@@ -465,7 +467,9 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    * @return Returns a new Storage.
    */
   createStorage<StoredType extends Record<any, any>>(path: string): Storage<StoredType>;
-  createStorage<const KeyPath extends string>(path: KeyPath): Storage<Get<StorageRecord, KeyPath>>;
+  createStorage<const KeyPath extends string>(
+    path: KeyPath,
+  ): Storage<GetPath<StorageRecord, KeyPath> & Record<string, any>>;
   createStorage(path: string): Storage<any> {
     // The name of a storage without lodashPath is a key, escaped in the path of its child.
     const childName = this.name ? `${this.lodashPath ? this.name : escapeKey(this.name)}.${path}` : path;

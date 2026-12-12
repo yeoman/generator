@@ -17,7 +17,7 @@ import type {
   Logger,
   QueuedAdapter,
 } from '@yeoman/types';
-import type { ArgumentSpec, BaseFeatures, BaseOptions, CliOptionSpec, PathOptions } from './types.js';
+import type { ArgumentSpec, BaseFeatures, BaseOptions, CliOptionSpec, PackageJson, PathOptions } from './types.js';
 import type { PromptAnswers, PromptQuestion, PromptQuestions, QuestionRegistrationOptions } from './questions.js';
 import Storage, { type StorageOptions } from './util/storage.ts';
 import { escapeKey } from './util/object.ts';
@@ -27,7 +27,6 @@ import { splitPathOptions } from './util/path-options.ts';
 import { createFormatEditor } from './util/format-editor.ts';
 import { loadFeaturesFile } from './util/features-file.ts';
 import { GitGenerator } from './actions/user.ts';
-import type { PackageJson } from 'type-fest';
 
 type Environment = BaseEnvironment<QueuedAdapter>;
 

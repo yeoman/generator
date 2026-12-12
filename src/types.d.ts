@@ -7,10 +7,55 @@ import type {
 } from '@yeoman/types';
 import type { PipelineOptions } from 'mem-fs';
 import type { MemFsEditorFile } from 'mem-fs-editor';
-import type { JsonValue, Merge } from 'type-fest';
 import type Storage from './util/storage.js';
 import type { FormatEditorFeature } from './util/format-editor.js';
 import type Generator from './index.js';
+
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonArray = JsonValue[] | readonly JsonValue[];
+export type JsonObject = { [key: string]: JsonValue | undefined };
+export type JsonValue = JsonPrimitive | JsonObject | JsonArray;
+
+/**
+ * A package.json: the fields the generator reads and writes typed, and any other field a JSON value.
+ */
+export type PackageJson = {
+  name?: string;
+  version?: string;
+  description?: string;
+  keywords?: string[];
+  license?: string;
+  type?: 'module' | 'commonjs';
+  main?: string;
+  bin?: string | Record<string, string>;
+  scripts?: Record<string, string>;
+  config?: JsonObject;
+  dependencies?: Record<string, string>;
+  devDependencies?: Record<string, string>;
+  peerDependencies?: Record<string, string>;
+  optionalDependencies?: Record<string, string>;
+  engines?: Record<string, string>;
+  [key: string]: JsonValue | undefined;
+};
+
+/**
+ * The type of the value at a path of dot separated keys, as `'a.b'`, of an object: `undefined` too when a key of the path
+ * is optional, and `unknown` for a key the object doesn't type.
+ */
+export type GetPath<T, Path extends string> =
+  | (undefined extends T ? undefined : never)
+  | (Path extends `${infer Key}.${infer Rest}`
+      ? Key extends keyof NonNullable<T>
+        ? GetPath<NonNullable<T>[Key], Rest>
+        : unknown
+      : Path extends keyof NonNullable<T>
+        ? NonNullable<T>[Path]
+        : unknown);
+
+/** The properties of `Destination`, with the ones of `Source` over them. */
+type Merge<Destination, Source> = {
+  [Key in keyof (Omit<Destination, keyof Source> & Source)]: (Omit<Destination, keyof Source> & Source)[Key];
+};
 
 export type StorageValue = JsonValue;
 export type GeneratorPipelineOptions = PipelineOptions<MemFsEditorFile> & ProgressOptions & { pendingFiles?: boolean };
