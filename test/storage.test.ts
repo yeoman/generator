@@ -7,7 +7,7 @@ import { type MemFsEditor, create as createMemFsEditor } from 'mem-fs-editor';
 import helpers from 'yeoman-test';
 import { type Store, create as createMemFs } from 'mem-fs';
 import Storage from '../src/util/storage.ts';
-import { beforeEach, describe, expect, it } from 'expect-node';
+import { beforeEach, describe, exnode, expect, it } from 'expect-node';
 
 const _filename = fileURLToPath(import.meta.url);
 const _dirname = dirname(_filename);
@@ -805,6 +805,18 @@ describe('Storage', () => {
     const store = new Storage(editor, storePath);
     expect(() => store.get('foo')).toThrow(/Could not parse JSON in file: .*Detail:/);
     expect(() => store.existed).toThrow(/Could not parse JSON in file: .*Detail:/);
+  });
+
+  it('gives the value thrown by a parse that throws no Error as the detail', () => {
+    editor.write(storePath, '{ "a": 1 }');
+    const parse = exnode.spyOn(JSON, 'parse').mockImplementation(() => {
+      throw 'not an error';
+    });
+    try {
+      expect(() => new Storage(editor, storePath).get('a')).toThrow(/Detail: not an error$/);
+    } finally {
+      parse.mockRestore();
+    }
   });
 
   for (const contents of ['[]', 'null', '"text"']) {

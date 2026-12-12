@@ -618,6 +618,19 @@ describe('Base', () => {
       await testGen.queueTasks();
       expect(testGen.beforeQueue).toHaveBeenCalledTimes(1);
     });
+
+    it('does not call a beforeQueue inherited from a class above the immediately extended one', async () => {
+      const ChildGenerator = class extends TestGenerator {
+        '#writing'() {}
+      };
+      const child = new ChildGenerator(
+        [],
+        { resolved: 'generator-ember/all/index.js', namespace: 'dummy', env, 'skip-install': true },
+        { taskPrefix: '#' },
+      );
+      await child.queueTasks();
+      expect(TestGenerator.prototype.beforeQueue).not.toHaveBeenCalled();
+    });
   });
 
   describe('#argument()', () => {
@@ -714,6 +727,18 @@ describe('Base', () => {
   });
 
   describe('#option()', () => {
+    it('saves the value of an option to the storage object given', () => {
+      const generator = new Dummy([], { env, resolved: 'test', foo: 'bar' });
+      generator.option('foo', { type: String, storage: generator.config });
+      expect(generator.config.get('foo')).toBe('bar');
+    });
+
+    it('saves the value of an option to the storage property named', () => {
+      const generator = new Dummy([], { env, resolved: 'test', foo: 'bar' });
+      generator.option('foo', { type: String, storage: 'config' });
+      expect(generator.config.get('foo')).toBe('bar');
+    });
+
     it('add a new option to the set of generator expected options', () => {
       // Every generator have the --help options
       const generator = new Dummy([], {
