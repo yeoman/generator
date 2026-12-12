@@ -624,19 +624,27 @@ describe('Storage', () => {
       store.get('foo');
     });
 
-    it('should load', () => {
-      expect(store._cachedStore).toBeTruthy();
+    /** The parses of the JSON file during `callback`. */
+    const countParses = (callback: () => void): number => {
+      const parse = exnode.spyOn(JSON, 'parse');
+      try {
+        callback();
+        return parse.mock.calls.length;
+      } finally {
+        parse.mockRestore();
+      }
+    };
+
+    it('parses the file once', () => {
+      expect(countParses(() => store.get('foo'))).toBe(0);
     });
 
-    it('should not load when disabled', () => {
+    it('reads and writes with the deprecated disableCache', () => {
       const store = new Storage('test', editor, storePath, {
         disableCache: true,
       });
-      expect(store._cachedStore === undefined).toBeTruthy();
-      store.get('foo');
-      expect(store._cachedStore === undefined).toBeTruthy();
+      expect(store.get('foo')).toBe('bar');
       store.set('foo', 'changed');
-      expect(store._cachedStore === undefined).toBeTruthy();
       expect(editor.readJSON(storePath).test.foo).toBe('changed');
     });
 
@@ -645,39 +653,29 @@ describe('Storage', () => {
       const child = store.createStorage('child');
       expect(child.disableCache).toBe(true);
       expect(child.disableCacheByFile).toBe(true);
-      child.get('foo');
-      expect(child._cachedStore).toBeUndefined();
     });
 
-    it('cleanups when the file changes', () => {
-      const cached = store._cachedStore;
+    it('parses the file again when it changes', () => {
       editor.writeJSON(store.path, { test: { foo: 'changed' } });
-      expect(store.get('foo')).toBe('changed');
-      expect(store._cachedStore).not.toBe(cached);
+      expect(countParses(() => expect(store.get('foo')).toBe('changed'))).toBe(1);
     });
 
-    it("doesn't cleanup when another file changes", () => {
-      const cached = store._cachedStore;
+    it("doesn't parse the file again when another file changes", () => {
       editor.write('a.txt', 'anything');
-      expect(store.get('foo')).toBe('bar');
-      expect(store._cachedStore).toBe(cached);
+      expect(countParses(() => expect(store.get('foo')).toBe('bar'))).toBe(0);
     });
 
-    it("doesn't cleanup on a write of the contents the file already has", () => {
-      const cached = store._cachedStore;
+    it("doesn't parse the file again on a write of the contents the file already has", () => {
       editor.write(store.path, editor.read(store.path)!);
-      store.get('foo');
-      expect(store._cachedStore).toBe(cached);
+      expect(countParses(() => store.get('foo'))).toBe(0);
     });
 
-    it('keeps the cache when another file changes with the deprecated disableCacheByFile', () => {
+    it("doesn't listen to the changes of the store with the deprecated disableCacheByFile", () => {
       const listeners = memFsInstance.listenerCount('change');
       const byFileStore = new Storage('test', editor, storePath, { disableCacheByFile: true });
       byFileStore.get('foo');
-      const cached = byFileStore._cachedStore;
       editor.write('a.txt', 'anything');
-      expect(byFileStore.get('foo')).toBe('bar');
-      expect(byFileStore._cachedStore).toBe(cached);
+      expect(countParses(() => expect(byFileStore.get('foo')).toBe('bar'))).toBe(0);
       expect(memFsInstance.listenerCount('change')).toBe(listeners);
     });
 
@@ -964,6 +962,207 @@ describe('Storage', () => {
           },
         }
       `);
+    });
+  });
+
+  describe('on a storage of @yeoman/storage', () => {
+    let store: Storage;
+
+    beforeEach(() => {
+      store = new Storage('test', editor, storePath);
+    });
+
+    describe('a write made by a change listener of another write', () => {
+      beforeEach(() => {
+        let written = false;
+        memFsInstance.on('change', (filename?: string) => {
+          if (written || filename !== storePath) return;
+          written = true;
+          store.set('second', 'second');
+        });
+      });
+
+      it('keeps both writes', () => {
+        store.set('first', 'first');
+        expect(store.getAll()).toMatchObject({ first: 'first', second: 'second' });
+        expect(editor.readJSON(storePath)).toMatchObject({ test: { first: 'first', second: 'second' } });
+      });
+    });
+
+    describe('a write made by another storage of the file in a change listener of a write', () => {
+      beforeEach(() => {
+        const other = new Storage('test', editor, storePath);
+        let written = false;
+        memFsInstance.on('change', (filename?: string) => {
+          if (written || filename !== storePath) return;
+          written = true;
+          other.set('second', 'second');
+        });
+      });
+
+      it('reads the file again', () => {
+        store.set('first', 'first');
+        expect(store.getAll()).toMatchObject({ first: 'first', second: 'second' });
+      });
+    });
+
+    it('reads the file again after a write of another editor action', () => {
+      store.set('first', 'first');
+      editor.writeJSON(storePath, { test: { first: 'first', external: 'external' } });
+      expect(store.getAll()).toStrictEqual({ first: 'first', external: 'external' });
+    });
+
+    it('gives a proxy following the file written by someone else', () => {
+      const proxy = store.createProxy();
+      store.set('foo', 'bar');
+      editor.writeJSON(storePath, { test: { foo: 'changed' } });
+      expect(proxy.foo).toBe('changed');
+    });
+
+    it('merges the arrays by index', () => {
+      store.set('array', [1, 2, 3]);
+      store.merge({ array: [9] });
+      expect(store.get('array')).toEqual([9, 2, 3]);
+    });
+
+    it('writes a change of an object it gave at the next write', () => {
+      store.set('object', { a: 1 });
+      store.get('object').b = 2;
+      expect((editor.readJSON(storePath) as any).test.object).toEqual({ a: 1 });
+      store.save();
+      expect((editor.readJSON(storePath) as any).test.object).toEqual({ a: 1, b: 2 });
+    });
+  });
+
+  describe('with a format', () => {
+    let parsed: number;
+    const linesFormat = {
+      parse: ({ contents }: { contents: Buffer }) => {
+        parsed++;
+        return Object.fromEntries(
+          contents
+            .toString()
+            .split('\n')
+            .filter(Boolean)
+            .map(line => line.split('=')),
+        );
+      },
+      stringify: (value: Record<string, any>) =>
+        Object.entries(value)
+          .map(([key, value]) => `${key}=${value}\n`)
+          .join(''),
+      empty: () => ({ created: 'default' }),
+    };
+
+    let linesPath: string;
+
+    beforeEach(() => {
+      parsed = 0;
+      linesPath = path.join(tmpdir, 'store.lines');
+    });
+
+    it('starts with the empty value of a missing file', () => {
+      const store = new Storage(editor, linesPath, { format: linesFormat });
+      expect(store.get('created')).toBe('default');
+      expect(editor.exists(linesPath)).toBe(false);
+    });
+
+    it('existed of a missing file tells whether the empty value of its format has values', () => {
+      expect(new Storage(editor, linesPath, { format: linesFormat }).existed).toBe(true);
+      expect(new Storage(editor, linesPath, { format: { ...linesFormat, empty: () => ({}) } }).existed).toBe(false);
+    });
+
+    it('reads and writes its format', () => {
+      editor.write(linesPath, 'a=1\n');
+      const store = new Storage(editor, linesPath, { format: linesFormat });
+      expect(store.existed).toBe(true);
+      expect(store.get('a')).toBe('1');
+      store.set('b', '2');
+      expect(editor.read(linesPath)).toBe('a=1\nb=2\n');
+    });
+
+    it('parses the file once until it changes', () => {
+      editor.write(linesPath, 'a=1\n');
+      const store = new Storage(editor, linesPath, { format: linesFormat });
+      store.set('b', '2');
+      const parsedBefore = parsed;
+      store.get('a');
+      store.get('b');
+      expect(parsed).toBe(parsedBefore);
+
+      editor.write(linesPath, 'a=changed\n');
+      expect(store.get('a')).toBe('changed');
+      expect(parsed).toBe(parsedBefore + 1);
+    });
+
+    it('creates children with its format', () => {
+      editor.write(linesPath, 'a=1\n');
+      const store = new Storage(editor, linesPath, { format: linesFormat });
+      store.createStorage('child').set('b', '2');
+      expect(editor.read(linesPath)).toBe('a=1\nchild=[object Object]\n');
+    });
+  });
+
+  describe('the methods of the format of the file', () => {
+    it('reads and writes with another indent', () => {
+      editor.writeJSON(storePath, { a: 1 });
+      const store = new Storage(editor, storePath);
+      store.indent = 4;
+      expect(store.existed).toBe(true);
+      store.set('b', 2);
+      expect(editor.read(storePath)).toBe('{\n    "a": 1,\n    "b": 2\n}\n');
+    });
+
+    it('starts a missing file with the default content, with another indent', () => {
+      const store = new Storage(editor, storePath);
+      store.indent = 4;
+      expect(store.existed).toBe(false);
+      expect(store.getAll()).toEqual({});
+    });
+
+    it('sorts the file of a subclass', () => {
+      class CompactStorage extends Storage {
+        serializeContent(fullStore: Record<string, any>) {
+          return JSON.stringify(fullStore);
+        }
+      }
+
+      const store = new CompactStorage(editor, storePath, { sorted: true });
+      store.set({ b: 1, a: 2 });
+      expect(editor.read(storePath)).toBe('{"a":2,"b":1}');
+    });
+
+    it('refuses a default content that is no object', () => {
+      class ArrayStorage extends Storage {
+        defaultContent() {
+          return [] as any;
+        }
+      }
+
+      expect(() => new ArrayStorage(editor, storePath).get('a')).toThrow(`${storePath} is not a valid Storage`);
+    });
+
+    it('reads the content of the file again', () => {
+      const store = new Storage('test', editor, storePath);
+      expect(store.readContent()).toEqual({});
+      store.set('a', 1);
+      expect(store.readContent()).toEqual({ test: { a: 1 } });
+    });
+
+    it('writes the whole content of the file', () => {
+      const store = new Storage('test', editor, storePath);
+      store.set('a', 1);
+      expect(store.writeContent({ test: { b: 2 } })).toBe('{\n  "test": {\n    "b": 2\n  }\n}\n');
+      expect(store.getAll()).toEqual({ b: 2 });
+    });
+
+    it('replaces its values', () => {
+      const store = new Storage('test', editor, storePath);
+      store.set({ a: 1, b: 2 });
+      store._persist({ b: 3, c: 4 });
+      expect(editor.readJSON(storePath)).toEqual({ test: { b: 3, c: 4 } });
+      store._persist(store._store);
+      expect(editor.readJSON(storePath)).toEqual({ test: { b: 3, c: 4 } });
     });
   });
 });

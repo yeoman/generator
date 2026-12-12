@@ -1288,7 +1288,7 @@ describe('Base', () => {
 
   describe('#config', () => {
     it('provide a storage instance', async () => {
-      const module = await import('../src/util/yeoman-storage.ts');
+      const module = await import('../src/util/storage.ts');
       expect(dummy.config instanceof module.default).toBeTruthy();
     });
 

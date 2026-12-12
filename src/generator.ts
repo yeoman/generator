@@ -19,8 +19,7 @@ import type {
 } from '@yeoman/types';
 import type { ArgumentSpec, BaseFeatures, BaseOptions, CliOptionSpec, PathOptions } from './types.js';
 import type { PromptAnswers, PromptQuestion, PromptQuestions, QuestionRegistrationOptions } from './questions.js';
-import type Storage from './util/storage.ts';
-import YeomanStorage, { type YeomanStorageOptions } from './util/yeoman-storage.ts';
+import Storage, { type StorageOptions } from './util/storage.ts';
 import { escapeKey } from './util/object.ts';
 import { prefillQuestions, storeAnswers } from './util/prompt-suggestion.ts';
 import { DESTINATION_ROOT_CHANGE_EVENT, requiredEnvironmentVersion } from './constants.ts';
@@ -149,15 +148,15 @@ export class BaseGenerator<
   _contextMap?: Map<string, any>;
   _sourceRoot!: string;
 
-  #generatorConfig?: YeomanStorage<GeneratorConfigType>;
-  #instanceConfig?: YeomanStorage<InstanceConfigType>;
+  #generatorConfig?: Storage<GeneratorConfigType>;
+  #instanceConfig?: Storage<InstanceConfigType>;
   /** The instance of the generator: the one of the namespace, else the argument with `unique: 'argument'`. */
   #instanceId?: string;
 
   /**
    * The storage of the generator in the config, created at its first read. Its key, `:<generator>`, keeps its dots.
    */
-  get generatorConfig(): YeomanStorage<GeneratorConfigType> | undefined {
+  get generatorConfig(): Storage<GeneratorConfigType> | undefined {
     if (!this.#generatorConfig && this._namespaceId?.generator) {
       this.#generatorConfig = this.config.createStorage(escapeKey(`:${this._namespaceId.generator}`));
     }
@@ -165,7 +164,7 @@ export class BaseGenerator<
     return this.#generatorConfig;
   }
 
-  set generatorConfig(generatorConfig: YeomanStorage<GeneratorConfigType> | undefined) {
+  set generatorConfig(generatorConfig: Storage<GeneratorConfigType> | undefined) {
     this.#generatorConfig = generatorConfig;
   }
 
@@ -173,7 +172,7 @@ export class BaseGenerator<
    * The storage of the instance in the storage of the generator, created at its first read. Its key, `#<instance>`,
    * keeps its dots.
    */
-  get instanceConfig(): YeomanStorage<InstanceConfigType> | undefined {
+  get instanceConfig(): Storage<InstanceConfigType> | undefined {
     if (!this.#instanceConfig && this.#instanceId) {
       this.#instanceConfig = this.generatorConfig?.createStorage(escapeKey(`#${this.#instanceId}`));
     }
@@ -181,14 +180,14 @@ export class BaseGenerator<
     return this.#instanceConfig;
   }
 
-  set instanceConfig(instanceConfig: YeomanStorage<InstanceConfigType> | undefined) {
+  set instanceConfig(instanceConfig: Storage<InstanceConfigType> | undefined) {
     this.#instanceConfig = instanceConfig;
   }
 
-  _config?: YeomanStorage<ConfigType>;
-  _packageJson?: YeomanStorage<PackageJson>;
+  _config?: Storage<ConfigType>;
+  _packageJson?: Storage<PackageJson>;
 
-  #globalConfigStorage?: YeomanStorage<GlobalConfigType>;
+  #globalConfigStorage?: Storage<GlobalConfigType>;
 
   // If for some reason environment adds more queues, we should use or own for stability.
   static get queues() {
@@ -581,9 +580,9 @@ export class BaseGenerator<
    */
   async prompt<A extends PromptAnswers = PromptAnswers>(
     questions: PromptQuestions<A>,
-    storage?: string | YeomanStorage<any> | Storage<any>,
+    storage?: string | Storage<any>,
   ): Promise<A> {
-    const storageForQuestion: Record<string, YeomanStorage | Storage> = {};
+    const storageForQuestion: Record<string, Storage> = {};
 
     // Copies of the questions and of their choices: their defaults, their askAnswered and their checked choices are set
     // for this prompt only.
@@ -599,8 +598,8 @@ export class BaseGenerator<
 
     const getAnswerFromStorage = (question: PromptQuestion<A>): undefined | [string, any] => {
       const questionRef = question.storage ?? storage;
-      const questionStorage: YeomanStorage | Storage | undefined =
-        typeof questionRef === 'string' ? ((this as any)[questionRef] as YeomanStorage) : questionRef;
+      const questionStorage: Storage | undefined =
+        typeof questionRef === 'string' ? ((this as any)[questionRef] as Storage) : questionRef;
 
       if (questionStorage) {
         const { name } = question;
@@ -708,8 +707,7 @@ export class BaseGenerator<
 
     const { storage } = spec;
     if (storage && (this.options as Record<string, any>)[specName] !== undefined) {
-      const storageObject: YeomanStorage | Storage =
-        typeof storage === 'string' ? (this as Record<string, any>)[storage] : storage;
+      const storageObject: Storage = typeof storage === 'string' ? (this as Record<string, any>)[storage] : storage;
       storageObject.set(specName, (this.options as Record<string, any>)[specName]);
     }
 
@@ -866,7 +864,7 @@ export class BaseGenerator<
   /**
    * Generator config Storage.
    */
-  get config(): YeomanStorage<ConfigType> {
+  get config(): Storage<ConfigType> {
     if (!this._config) {
       this._config = this._getStorage<ConfigType>();
     }
@@ -877,7 +875,7 @@ export class BaseGenerator<
   /**
    * Global config Storage resolved to `~/.yo-rc-global.json`, undefined when the `skipGlobalConfig` option is set.
    */
-  get #globalConfig(): YeomanStorage<GlobalConfigType> | undefined {
+  get #globalConfig(): Storage<GlobalConfigType> | undefined {
     if (this.options.skipGlobalConfig) {
       return undefined;
     }
@@ -895,9 +893,9 @@ export class BaseGenerator<
    *
    * @todo Next major, return undefined instead of falling back to the local config when the `skipGlobalConfig` option is set.
    */
-  get _globalConfig(): YeomanStorage<GlobalConfigType> {
+  get _globalConfig(): Storage<GlobalConfigType> {
     // The global config is rarely used, fall back to the local config instead of touching the global file.
-    return this.#globalConfig ?? (this.config as unknown as YeomanStorage<GlobalConfigType>);
+    return this.#globalConfig ?? (this.config as unknown as Storage<GlobalConfigType>);
   }
 
   /**
@@ -919,7 +917,7 @@ export class BaseGenerator<
    *   },
    * });
    */
-  get packageJson(): YeomanStorage<PackageJson> {
+  get packageJson(): Storage<PackageJson> {
     if (!this._packageJson) {
       this._packageJson = this.createStorage('package.json');
     }
@@ -1002,18 +1000,15 @@ export class BaseGenerator<
    */
   createStorage<StoredType extends Record<any, any> = Record<any, any>>(
     storePath: string,
-    options?: string | (YeomanStorageOptions & PathOptions),
-  ): YeomanStorage<StoredType>;
-  createStorage(
-    storePath: string,
-    options?: string | (YeomanStorageOptions & PathOptions),
-  ): YeomanStorage<Record<string, any>> {
+    options?: string | (StorageOptions & PathOptions),
+  ): Storage<StoredType>;
+  createStorage(storePath: string, options?: string | (StorageOptions & PathOptions)): Storage<Record<string, any>> {
     if (typeof options === 'string') {
       options = { name: options };
     }
 
     const [pathOptions, storageOptions] = splitPathOptions(options);
-    return new YeomanStorage(this.fs, this.destinationPath(storePath, pathOptions), storageOptions);
+    return new Storage(this.fs, this.destinationPath(storePath, pathOptions), storageOptions);
   }
 
   /**
@@ -1023,9 +1018,9 @@ export class BaseGenerator<
    * @return Generator storage
    */
   _getStorage<StoredType extends Record<any, any> = Record<any, any>>(
-    rootName: string | YeomanStorageOptions = this.rootGeneratorName(),
-    options: YeomanStorageOptions = {},
-  ): YeomanStorage<StoredType> {
+    rootName: string | StorageOptions = this.rootGeneratorName(),
+    options: StorageOptions = {},
+  ): Storage<StoredType> {
     if (typeof rootName === 'object') {
       options = rootName;
       rootName = this.rootGeneratorName();
@@ -1043,7 +1038,7 @@ export class BaseGenerator<
    * Setup a globalConfig storage instance.
    * @return Global config storage
    */
-  _getGlobalStorage(): YeomanStorage<GlobalConfigType> {
+  _getGlobalStorage(): Storage<GlobalConfigType> {
     // When localConfigOnly === true simulate a globalConfig at local dir
     const globalStorageDir = this.options.localConfigOnly ? this.destinationRoot() : os.homedir();
     const storePath = path.join(globalStorageDir, '.yo-rc-global.json');
