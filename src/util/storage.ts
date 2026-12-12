@@ -4,7 +4,7 @@ import sortKeys from 'sort-keys';
 import type { Get } from 'type-fest';
 import type { MemFsEditor } from 'mem-fs-editor';
 import type { StorageTransform, StorageValue } from '../types.js';
-import { cloneDeep, escapeKey, get, merge, set, defaults as setDefaults, toPath } from './object.ts';
+import { escapeKey, get, merge, set, defaults as setDefaults, toPath } from './object.ts';
 
 /**
  * Proxy handler for Storage
@@ -400,11 +400,12 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
 
   /**
    * Get all the stored values
-   * @return key-value object, a copy
+   * @return key-value object, a deep copy of the data of the file: an instance of a class is a plain object, and a
+   * function throws
    */
   getAll(): StorageRecord {
-    const copy = cloneDeep(this._store);
-    return this.transform ? (this.transform(copy, this.name) as StorageRecord) : copy;
+    const snapshot = this.#storage.snapshot();
+    return this.transform ? (this.transform(snapshot, this.name) as StorageRecord) : snapshot;
   }
 
   /**
@@ -532,7 +533,7 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
 
   #transformed(): StorageRecord {
     if (this.transform) {
-      return this.transform(cloneDeep(this._store), this.name) as StorageRecord;
+      return this.transform(this.#storage.snapshot(), this.name) as StorageRecord;
     }
 
     return this._store;

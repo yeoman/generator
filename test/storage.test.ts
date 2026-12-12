@@ -1137,7 +1137,7 @@ describe('Storage', () => {
       });
     });
 
-    it('copies the values with the instances of classes they keep', () => {
+    it('copies the data of the file: an instance of a class as a plain object', () => {
       class Point {
         x = 1;
       }
@@ -1145,9 +1145,17 @@ describe('Storage', () => {
       const store = new Storage('test', editor, storePath);
       const transformed = new Storage('test', editor, storePath, { transform: value => value });
       store.set('point', new Point());
-      expect(store.getAll().point).toBeInstanceOf(Point);
-      expect(transformed.get('point')).toBeInstanceOf(Point);
-      expect(transformed.getAll().point).toBeInstanceOf(Point);
+      expect(store.get('point')).toBeInstanceOf(Point);
+      for (const point of [store.getAll().point, transformed.get('point'), transformed.getAll().point]) {
+        expect(point).not.toBeInstanceOf(Point);
+        expect(point).toEqual({ x: 1 });
+      }
+    });
+
+    it('throws copying a function, which is no data of the file', () => {
+      const store = new Storage('test', editor, storePath);
+      store.set('fn', () => 1);
+      expect(() => store.getAll()).toThrow();
     });
   });
 
