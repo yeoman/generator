@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.6.0](https://github.com/yeoman/generator/compare/v10.5.1...v10.6.0) (2026-12-12)
+
+
+### Features
+
+* move the Storage of the generator onto @yeoman/storage ([#1928](https://github.com/yeoman/generator/issues/1928)) ([2d29d10](https://github.com/yeoman/generator/commit/2d29d10921f45afaf6e6cb68c29998778beaf0bb))
+
 ## [10.5.1](https://github.com/yeoman/generator/compare/v10.5.0...v10.5.1) (2026-12-12)
 
 
