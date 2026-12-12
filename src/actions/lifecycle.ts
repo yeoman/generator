@@ -3,6 +3,7 @@ import { pathToFileURL } from 'node:url';
 import { createRequire } from 'node:module';
 import { Transform } from 'node:stream';
 import { stat } from 'node:fs/promises';
+import { EventEmitter } from 'node:events';
 import createDebug from 'debug';
 import type { BaseGenerator, ComposeOptions as EnvironmentComposeOptions, GetGeneratorOptions } from '@yeoman/types';
 import { toNamespace } from '@yeoman/namespace';
@@ -28,8 +29,12 @@ const methodIsValid = function (name: string) {
 /** The task sources of a generator queueing its tasks: queueOwnTasks() reads them once, for every priority. */
 const queueingTaskSources = new WeakMap<object, Record<string, PropertyDescriptor>>();
 
-export abstract class TasksMixin {
-  // The mixin is never constructed, its methods are copied to the generator: the fields are declarations only.
+/**
+ * The tasks, the priorities and the composition of the generator: the first class of the generator, which `BaseGenerator`
+ * extends through the classes of the other actions.
+ */
+export abstract class TasksGenerator extends EventEmitter {
+  // Declarations only: the generator sets them.
   // Queues map: generator's queue name => grouped-queue's queue name (custom name)
   declare readonly _queues: Record<string, Priority>;
 

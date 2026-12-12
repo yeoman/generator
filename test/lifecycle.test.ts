@@ -16,7 +16,7 @@ const srcIndexUrl = pathToFileURL(fileURLToPath(new URL('../src/index.ts', impor
 const createEnv = (options: ConstructorParameters<typeof Environment>[0] = {}) =>
   new Environment({ skipInstall: true, adapter: new TestAdapter(), ...options });
 
-describe('TasksMixin', () => {
+describe('TasksGenerator', () => {
   let env: Environment;
   let generatorDir: string;
 
