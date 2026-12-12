@@ -145,8 +145,8 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
   #fileFormat?: StorageFormat<Record<string, any>, any>;
   /**
    * The storage of the section, created at the first use, after the fields of a subclass are set: a storage of a
-   * section reads the file when created. Its changes are written by the methods of this class, like the changes of
-   * the objects read from it were written at the next write.
+   * section reads the file when created. The objects read from it are its raw ones, plain objects whose changes are
+   * written at the next write, by the methods of this class.
    */
   #sectionStorage?: FileStorage<StorageRecord, any>;
   private transform?: StorageTransform<Record<string, any>>;
@@ -331,12 +331,13 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
   }
 
   /**
-   * The values of the storage, whose changes are written at the next write of the storage.
+   * The values of the storage, as plain objects whose changes are written at the next write of the storage, or an
+   * empty object detached from the file when its section is missing.
    * @return the store content
    * @private
    */
   get _store(): StorageRecord {
-    return this.#storage.value;
+    return this.#storage.raw() ?? ({} as StorageRecord);
   }
 
   /**
@@ -346,7 +347,7 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    */
   _persist(value: StorageRecord) {
     this.#change(store => {
-      if (value === store) {
+      if (value === this.#storage.raw()) {
         return;
       }
 

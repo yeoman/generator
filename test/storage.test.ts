@@ -1025,6 +1025,27 @@ describe('Storage', () => {
       expect(store.get('array')).toEqual([9, 2, 3]);
     });
 
+    it('gives plain objects, which can be cloned', () => {
+      store.set('object', { nested: { a: 1 } });
+      const proxy = store.createProxy();
+      for (const value of [store.get('object'), store.get('object', { raw: true }), proxy.object, store._store]) {
+        expect(() => structuredClone(value)).not.toThrow();
+      }
+    });
+
+    it('writes an array of objects sorted in place at the next write', () => {
+      store.set('list', [{ id: 'b' }, { id: 'a' }, { id: 'c' }]);
+      store.get('list').sort((x: { id: string }, y: { id: string }) => x.id.localeCompare(y.id));
+      store.save();
+      expect((editor.readJSON(storePath) as any).test.list).toEqual([{ id: 'a' }, { id: 'b' }, { id: 'c' }]);
+    });
+
+    it('gives an empty object detached from the file for a missing section', () => {
+      const missing = new Storage('missing', editor, storePath);
+      missing._store.a = 1;
+      expect(missing.get('a')).toBeUndefined();
+    });
+
     it('writes a change of an object it gave at the next write', () => {
       store.set('object', { a: 1 });
       store.get('object').b = 2;
