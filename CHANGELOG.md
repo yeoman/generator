@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.5.1](https://github.com/yeoman/generator/compare/v10.5.0...v10.5.1) (2026-12-12)
+
+
+### Bug Fixes
+
+* export the FormatEditorFeature type from the package entry ([#1929](https://github.com/yeoman/generator/issues/1929)) ([36a53b2](https://github.com/yeoman/generator/commit/36a53b2ace4b6db7945bf487b660c14c37949f7a))
+
 ## [10.5.0](https://github.com/yeoman/generator/compare/v10.4.0...v10.5.0) (2026-12-11)
 
 
