@@ -4,7 +4,7 @@ import sortKeys from 'sort-keys';
 import type { Get } from 'type-fest';
 import type { MemFsEditor } from 'mem-fs-editor';
 import type { StorageTransform, StorageValue } from '../types.js';
-import { escapeKey, get, merge, set, defaults as setDefaults, toPath } from './object.ts';
+import { cloneDeep, escapeKey, get, merge, set, defaults as setDefaults, toPath } from './object.ts';
 
 /**
  * Proxy handler for Storage
@@ -143,6 +143,8 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
   #existed?: boolean;
   readonly #formatOption?: StorageFormat<Record<string, any>, any>;
   #fileFormat?: StorageFormat<Record<string, any>, any>;
+  /** The indent the format was chosen with: another one chooses it again. */
+  #fileFormatIndent?: number;
   /**
    * The storage of the section, created at the first use, after the fields of a subclass are set: a storage of a
    * section reads the file when created. The objects read from it are its raw ones, plain objects whose changes are
@@ -206,7 +208,9 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    * The format of the file: the `format` option, the JSON format, or the methods of a subclass of another format.
    */
   get #format(): StorageFormat<Record<string, any>, any> {
-    if (!this.#fileFormat) {
+    if (!this.#fileFormat || this.#fileFormatIndent !== this.indent) {
+      this.#fileFormatIndent = this.indent;
+      this.#sectionStorage = undefined;
       const proto = Storage.prototype;
       if (this.#formatOption) {
         this.#fileFormat = this.#formatOption;
@@ -230,20 +234,24 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
     return this.#fileFormat;
   }
 
-  get #sectionPath(): PropertyKey[] {
+  /**
+   * The keys of the section of the storage in the value of the file: a lodash path name is a key of the file when the
+   * file has it.
+   */
+  #sectionPath(file: unknown): PropertyKey[] {
     if (!this.name) {
       return [];
     }
 
-    return this.lodashPath ? toPath(this.name) : [this.name];
+    return this.lodashPath ? toPath(this.name, file) : [this.name];
   }
 
   get #storage(): FileStorage<StorageRecord, any> {
+    // The format parses any object: the type of the values is the one the storage is given.
+    const format = this.#format as StorageFormat<StorageRecord, any>;
     if (!this.#sectionStorage) {
-      // The format parses any object: the type of the values is the one the storage is given.
-      const format = this.#format as StorageFormat<StorageRecord, any>;
       const file = createStorage<StorageRecord, any>(this.fs, this.path, { format, persist: 'manual' });
-      const sectionPath = this.#sectionPath;
+      const sectionPath = this.#sectionPath(file.raw());
       this.#sectionStorage = sectionPath.length > 0 ? file.child<StorageRecord>(sectionPath) : file;
     }
 
@@ -256,7 +264,7 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
   get existed(): boolean {
     if (this.#existed === undefined) {
       const file = this.#toStore(this.#initialContents);
-      const sectionPath = this.#sectionPath;
+      const sectionPath = this.#sectionPath(file);
       const section: unknown = sectionPath.length > 0 ? get(file, sectionPath) : file;
       this.#existed = typeof section === 'object' && section !== null && Object.keys(section).length > 0;
     }
@@ -395,8 +403,8 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
    * @return key-value object, a copy
    */
   getAll(): StorageRecord {
-    const snapshot = this.#storage.snapshot();
-    return this.transform ? (this.transform(snapshot, this.name) as StorageRecord) : snapshot;
+    const copy = cloneDeep(this._store);
+    return this.transform ? (this.transform(copy, this.name) as StorageRecord) : copy;
   }
 
   /**
@@ -524,7 +532,7 @@ class Storage<StorageRecord extends Record<string, any> = Record<string, any>> {
 
   #transformed(): StorageRecord {
     if (this.transform) {
-      return this.transform(this.#storage.snapshot(), this.name) as StorageRecord;
+      return this.transform(cloneDeep(this._store), this.name) as StorageRecord;
     }
 
     return this._store;

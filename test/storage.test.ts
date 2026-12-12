@@ -1124,12 +1124,47 @@ describe('Storage', () => {
     });
   });
 
+  describe('the values as they were set', () => {
+    it('reads and writes a lodash path name that is a key of the file as that key', () => {
+      editor.writeJSON(storePath, { 'a.b': { literal: true }, a: { b: { nested: true } } });
+      const store = new Storage('a.b', editor, storePath, { lodashPath: true });
+      expect(store.existed).toBe(true);
+      expect(store.getAll()).toEqual({ literal: true });
+      store.set('changed', true);
+      expect(editor.readJSON(storePath)).toEqual({
+        'a.b': { literal: true, changed: true },
+        a: { b: { nested: true } },
+      });
+    });
+
+    it('copies the values with the instances of classes they keep', () => {
+      class Point {
+        x = 1;
+      }
+
+      const store = new Storage('test', editor, storePath);
+      const transformed = new Storage('test', editor, storePath, { transform: value => value });
+      store.set('point', new Point());
+      expect(store.getAll().point).toBeInstanceOf(Point);
+      expect(transformed.get('point')).toBeInstanceOf(Point);
+      expect(transformed.getAll().point).toBeInstanceOf(Point);
+    });
+  });
+
   describe('the methods of the format of the file', () => {
     it('reads and writes with another indent', () => {
       editor.writeJSON(storePath, { a: 1 });
       const store = new Storage(editor, storePath);
       store.indent = 4;
       expect(store.existed).toBe(true);
+      store.set('b', 2);
+      expect(editor.read(storePath)).toBe('{\n    "a": 1,\n    "b": 2\n}\n');
+    });
+
+    it('writes with an indent changed after the first read', () => {
+      const store = new Storage(editor, storePath);
+      store.set('a', 1);
+      store.indent = 4;
       store.set('b', 2);
       expect(editor.read(storePath)).toBe('{\n    "a": 1,\n    "b": 2\n}\n');
     });
