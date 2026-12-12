@@ -1,7 +1,11 @@
 import latestVersion from 'latest-version';
 import type { BaseGenerator } from '../generator.ts';
+import { HelpGenerator } from './help.ts';
 
-export class PackageJsonMixin {
+/**
+ * The package.json actions of the generator.
+ */
+export abstract class PackageJsonGenerator extends HelpGenerator {
   /**
    * Resolve the dependencies to be added to the package.json.
    */

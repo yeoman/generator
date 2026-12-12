@@ -6,6 +6,7 @@ import { type MemFsEditor } from 'mem-fs-editor';
 import type { BaseGenerator } from '../generator.ts';
 import type { PathOptions } from '../types.js';
 import { splitPathOptions } from '../util/path-options.ts';
+import { TasksGenerator } from './lifecycle.ts';
 
 type CopyOptions = NonNullable<Parameters<MemFsEditor['copy']>[2]>;
 type CopyAsyncOptions = NonNullable<Parameters<MemFsEditor['copyAsync']>[2]>;
@@ -169,9 +170,10 @@ function withEditorMetadata<T extends EditorMetadataOptions | undefined>(generat
   return { ...options, metadata: { ...editorMetadata, ...options?.metadata } } as T;
 }
 
-export class FsMixin {
-  declare fs: MemFsEditor;
-
+/**
+ * The file system actions of the generator.
+ */
+export abstract class FsGenerator extends TasksGenerator {
   /**
    * Read file from templates folder.
    * mem-fs-editor method's shortcut, for more information see [mem-fs-editor]{@link https://github.com/SBoudrias/mem-fs-editor}.

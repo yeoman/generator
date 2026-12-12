@@ -1,4 +1,5 @@
 import { type SimpleGit } from 'simple-git';
+import { SpawnCommandGenerator } from './spawn-command.ts';
 
 class GitUtil {
   #parent: { get simpleGit(): SimpleGit };
@@ -28,8 +29,11 @@ class GitUtil {
   }
 }
 
-export abstract class GitMixin {
-  // Declared only: the mixin is copied onto the prototype of the generator, its class fields are never initialized.
+/**
+ * The git user of the generator: the last class of the actions, which `BaseGenerator` extends.
+ */
+export abstract class GitGenerator extends SpawnCommandGenerator {
+  // Declared only: set at the first read of `git`.
   declare _git?: GitUtil;
 
   get git(): GitUtil {

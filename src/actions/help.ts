@@ -1,8 +1,9 @@
 import path from 'node:path';
 import fs from 'node:fs';
 import table from 'text-table';
-import type { ArgumentSpec, CliOptionSpec } from '../types.js';
+import type { ArgumentSpec } from '../types.js';
 import type { BaseGenerator } from '../generator.ts';
+import { FsGenerator } from './fs.ts';
 
 function formatArg(config: ArgumentSpec) {
   let arg = `<${config.name}>`;
@@ -14,10 +15,10 @@ function formatArg(config: ArgumentSpec) {
   return arg;
 }
 
-export class HelpMixin {
-  declare readonly _options: Record<string, CliOptionSpec>;
-  declare readonly _arguments: ArgumentSpec[];
-
+/**
+ * The help of the generator.
+ */
+export abstract class HelpGenerator extends FsGenerator {
   /**
    * Tries to get the description from a USAGE file one folder above the
    * source root otherwise uses a default description

@@ -10,8 +10,12 @@ import {
   parseCommandString,
 } from 'execa';
 import type { BaseGenerator } from '../generator.ts';
+import { PackageJsonGenerator } from './package-json.ts';
 
-export class SpawnCommandMixin {
+/**
+ * The commands the generator spawns.
+ */
+export abstract class SpawnCommandGenerator extends PackageJsonGenerator {
   /**
    * Resolve the options to spawn a command with, defaulting `cwd` to the destination root.
    * A command cannot be spawned in a directory that does not exist, so create it on demand.

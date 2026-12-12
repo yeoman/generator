@@ -2,7 +2,6 @@ import { readFileSync, statSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import path, { dirname, join as pathJoin, resolve as pathResolve } from 'node:path';
 import os from 'node:os';
-import { EventEmitter } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import type * as Lodash from 'lodash-es';
 import { satisfies as semverSatisfies, valid as semverValid } from 'semver';
@@ -24,15 +23,10 @@ import Storage, { type StorageOptions } from './util/storage.ts';
 import { escapeKey } from './util/object.ts';
 import { prefillQuestions, storeAnswers } from './util/prompt-suggestion.ts';
 import { DESTINATION_ROOT_CHANGE_EVENT, requiredEnvironmentVersion } from './constants.ts';
-import { FsMixin } from './actions/fs.ts';
 import { splitPathOptions } from './util/path-options.ts';
 import { createFormatEditor } from './util/format-editor.ts';
 import { loadFeaturesFile } from './util/features-file.ts';
-import { HelpMixin } from './actions/help.ts';
-import { PackageJsonMixin } from './actions/package-json.ts';
-import { SpawnCommandMixin } from './actions/spawn-command.ts';
-import { GitMixin } from './actions/user.ts';
-import { TasksMixin } from './actions/lifecycle.ts';
+import { GitGenerator } from './actions/user.ts';
 import type { PackageJson } from 'type-fest';
 
 type Environment = BaseEnvironment<QueuedAdapter>;
@@ -89,7 +83,6 @@ const ENV_VER_WITH_VER_API = '2.9.0';
 
 const packageJson: PackageJson = JSON.parse(readFileSync(pathJoin(_dirname, '../package.json'), 'utf8'));
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
 export class BaseGenerator<
   ConfigType extends Record<any, any> = Record<any, any>,
   O extends BaseOptions = BaseOptions,
@@ -98,7 +91,7 @@ export class BaseGenerator<
   InstanceConfigType extends Record<any, any> = Record<any, any>,
   GlobalConfigType extends Record<any, any> = Record<any, any>,
 >
-  extends EventEmitter
+  extends GitGenerator
   implements Omit<GeneratorApi<O, F>, 'features'>
 {
   readonly options: O;
@@ -239,7 +232,8 @@ export class BaseGenerator<
    * @classdesc The `Generator` class provides the common API shared by all generators.
    * It define options, arguments, file, prompt, log, API, etc.
    *
-   * It mixes into its prototype all the methods found in the `actions/` mixins.
+   * It extends the classes of the `actions/` folder: the tasks, the file system, the help, the package.json, the
+   * commands and the git user.
    *
    * Every generator should extend this base class.
    *
@@ -1223,25 +1217,6 @@ export class BaseGenerator<
     }
 
     throw new Error(`Context data ${key} not found and no factory provided`);
-  }
-}
-
-// eslint-disable-next-line @typescript-eslint/no-unsafe-declaration-merging
-export interface BaseGenerator
-  extends FsMixin, HelpMixin, PackageJsonMixin, SpawnCommandMixin, GitMixin, TasksMixin, EventEmitter {}
-
-applyMixins(BaseGenerator, [FsMixin, HelpMixin, PackageJsonMixin, SpawnCommandMixin, GitMixin, TasksMixin]);
-
-function applyMixins(destCtor: any, constructors: any[]) {
-  for (const sourceCtor of constructors) {
-    for (const name of Object.getOwnPropertyNames(sourceCtor.prototype)) {
-      Object.defineProperty(
-        destCtor.prototype,
-        name,
-        // An own property of the prototype, so it has a descriptor.
-        Object.getOwnPropertyDescriptor(sourceCtor.prototype, name)!,
-      );
-    }
   }
 }
 

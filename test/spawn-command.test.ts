@@ -88,7 +88,7 @@ describe('generators.Base (actions/spawn-command)', () => {
     });
 
     it('passes any args and opts along to execa()', () => {
-      // @ts-expect-error We know that spawn exists on the generator. It is added with applyMixins().
+      // @ts-expect-error An argument that is not a string is passed along too.
       testGenerator.spawn('foo', ['arg1', 2, 'the third arg'], { verbose: true });
       expect(execa).toHaveBeenCalledWith('foo', ['arg1', 2, 'the third arg'], {
         cwd: testGenerator.destinationRoot(),
