@@ -236,6 +236,49 @@ export default class extends Base {
       ).rejects.toThrow('Error while building arguments for lifecycle:app#failing: no arguments');
       expect(method).not.toHaveBeenCalled();
     });
+
+    it('logs the error of a failing task', async () => {
+      const generator = createGenerator(class extends Base {});
+      const error = exnode.fn();
+      (generator as any).log = { error };
+      await expect(
+        generator.executeTask({
+          method() {
+            throw new Error('failed');
+          },
+          taskName: 'failing',
+        }),
+      ).rejects.toThrow('failed');
+      expect(error).toHaveBeenCalledWith('An error occured while running lifecycle:app#failing');
+    });
+
+    it('logs the error of a failing task to the debug log of a generator without log', async () => {
+      const namespaces = createDebug.disable();
+      const { log } = createDebug;
+      const debugLog = exnode.fn();
+      createDebug.log = debugLog;
+      createDebug.enable('yeoman:generator');
+      try {
+        const generator = createGenerator(class extends Base {});
+        (generator as any).log = undefined;
+        await expect(
+          generator.executeTask({
+            method() {
+              throw new Error('failed');
+            },
+            taskName: 'failing',
+          }),
+        ).rejects.toThrow('failed');
+      } finally {
+        createDebug.log = log;
+        createDebug.disable();
+        if (namespaces) createDebug.enable(namespaces);
+      }
+
+      expect(debugLog).toHaveBeenCalledWith(
+        expect.stringMatching(/An error occured while running lifecycle:app#failing/),
+      );
+    });
   });
 
   describe('#composeWith()', () => {
