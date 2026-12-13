@@ -377,6 +377,17 @@ export default class extends Base {
       expect(composeWith.mock.calls.map(([namespace]) => namespace)).toEqual(['composed:gen', 'other:gen']);
     });
 
+    it('composes every generator of an array immediately', async () => {
+      env.register(Composed, { namespace: 'other:gen' });
+      await generator.composeWith(['composed:gen', 'other:gen'], ['arg'], {}, true);
+      for (const namespace of ['composed:gen', 'other:gen']) {
+        expect(composeWith).toHaveBeenCalledWith(
+          namespace,
+          expect.objectContaining({ generatorArgs: ['arg'], schedule: false }),
+        );
+      }
+    });
+
     it('composes with the namespace when forceResolve does not resolve it to a file', async () => {
       await generator.composeWith('composed:gen', { forceResolve: true });
       expect(composeWith).toHaveBeenCalledWith('composed:gen', expect.any(Object));
