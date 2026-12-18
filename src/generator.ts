@@ -36,6 +36,8 @@ const _dirname = dirname(_filename);
 const require = createRequire(import.meta.url);
 
 const EMPTY = '@@_YEOMAN_EMPTY_MARKER_@@';
+/** The context of the environment with the editors of the packages, by package path, then by the formatEditor of the constructor. */
+const PACKAGE_EDITORS_CONTEXT = 'yeoman-generator:package-editors';
 
 type PathArguments = string[] | [...dest: string[], options: PathOptions];
 
@@ -350,9 +352,33 @@ export class BaseGenerator<
       // The editors given to the constructor, as the ones of a class extended, then the ones of the generator package,
       // which replace them: the last one registered for a pattern is used.
       const formatEditors = [this.#features.formatEditor, this.#packageFeatures.formatEditor];
-      this.fs = formatEditors.some(Boolean)
-        ? (createFormatEditor(this.env.sharedFs, formatEditors) as MemFsEditor)
-        : createMemFsEditor(this.env.sharedFs);
+      const createEditor = () =>
+        formatEditors.some(Boolean)
+          ? (createFormatEditor(this.env.sharedFs, formatEditors) as MemFsEditor)
+          : createMemFsEditor(this.env.sharedFs);
+      // The generators of a package, by its path, share its editor in the environment when given the same formatEditor
+      // by their constructor, the same object or none: the editor is the one of the package and of that feature.
+      const { packagePath } = this._meta;
+      if (packagePath && 'getContextMap' in this.env) {
+        const packagesEditors: Map<string, Map<unknown, MemFsEditor>> = (this.env as any).getContextMap(
+          PACKAGE_EDITORS_CONTEXT,
+        );
+        let packageEditors = packagesEditors.get(packagePath);
+        if (!packageEditors) {
+          packageEditors = new Map();
+          packagesEditors.set(packagePath, packageEditors);
+        }
+
+        let editor = packageEditors.get(this.#features.formatEditor);
+        if (!editor) {
+          editor = createEditor();
+          packageEditors.set(this.#features.formatEditor, editor);
+        }
+
+        this.fs = editor;
+      } else {
+        this.fs = createEditor();
+      }
     }
 
     // Add convenience debug object

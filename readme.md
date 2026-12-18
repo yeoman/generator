@@ -91,6 +91,7 @@ export default {
 - The templates get no context (`this`), whatever the `templateContext` feature: a template reads only its data. A format which takes a context is given one in its options, as `createEjsFormat({ renderOptions: { context: generator } })` in a features file exporting a function, and a `context` given in the `transformOptions` is still passed.
 - The editors of every `formatEditor` feature are registered, where any other feature is replaced: the ones given to the constructor first, then the ones of the features file, and the last editor registered for a pattern is used. So a class adds its editors in the features it gives to `super()`, and a package extending it declares more in its features file, and replaces the ones of the patterns it declares again: here the package comes over the constructor, unlike any other feature.
 - The editor is created by the constructor: the feature is the one given to it and of the features file, not of `customFeatures`.
+- The generators of a package, by the `packagePath` of the meta the environment gives, share one editor in the environment, created by the first one, with or without the feature, when their constructor gives them the same `formatEditor`: the same object, as a constant of a class, or none. A class building a new object for each generator gives each one its own editor. So a method replaced on `this.fs` is replaced for every generator sharing it.
 
 The feature is experimental and may change in a minor version.
 
