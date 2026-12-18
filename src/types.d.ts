@@ -149,7 +149,7 @@ export type BaseFeatures = Merge<
      * which replace the ones of a same pattern. `this.features.formatEditor` is the feature used, not all the editors.
      * With the feature the templates get no context, whatever `templateContext`.
      * The generators of a package, by its path, share one editor in the environment, with or without the feature, when
-     * their constructor gives them the same feature object, or none.
+     * their constructor gives them the same feature object, or none: experimental, see `fs`.
      */
     formatEditor?: FormatEditorFeature;
 

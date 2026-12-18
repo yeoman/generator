@@ -112,6 +112,13 @@ export class BaseGenerator<
   readonly _debug: createDebug.Debugger;
 
   readonly env: Environment;
+  /**
+   * The editor of the generator, on the shared store of the environment.
+   *
+   * @experimental The generators of a package, by the `packagePath` of their meta, share one editor in the environment
+   * when their constructor gives them the same `formatEditor` object, or none: a method replaced on it is replaced for
+   * every generator sharing it.
+   */
   readonly fs!: MemFsEditor;
   readonly log!: Logger;
   /**
