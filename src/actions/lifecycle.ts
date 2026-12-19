@@ -531,7 +531,7 @@ export abstract class TasksGenerator extends EventEmitter {
       const composeWithArray = async () => {
         const generators: G[] = [];
         for (const each of generator) {
-          generators.push(await this.composeWith<G>(each, args as any, options as any));
+          generators.push(await this.composeWith<G>(each, args as any, options as any, immediately));
         }
         return generators;
       };
