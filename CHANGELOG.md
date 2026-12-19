@@ -1,5 +1,12 @@
 # Changelog
 
+## [10.6.1](https://github.com/yeoman/generator/compare/v10.6.0...v10.6.1) (2026-12-19)
+
+
+### Bug Fixes
+
+* pass immediately to every generator composed from an array ([#1938](https://github.com/yeoman/generator/issues/1938)) ([39bfcf9](https://github.com/yeoman/generator/commit/39bfcf9ca91838818de54a4a990233032f21e30b))
+
 ## [10.6.0](https://github.com/yeoman/generator/compare/v10.5.1...v10.6.0) (2026-12-12)
 
 
