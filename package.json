@@ -93,7 +93,7 @@
     "jsdoc": "^4.0.5",
     "prettier": "3.9.6",
     "prettier-plugin-packagejson": "3.0.2",
-    "typescript": "6.0.3",
+    "typescript": "7.1.2",
     "yeoman-environment": "^8.2.0",
     "yeoman-test": "^11.8.2"
   },
