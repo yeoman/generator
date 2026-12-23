@@ -370,6 +370,25 @@ export default class extends Base {
       );
     });
 
+    it('composes immediately without options', async () => {
+      await generator.composeWith('composed:gen', ['arg'], undefined, true);
+      expect(composeWith).toHaveBeenCalledWith(
+        'composed:gen',
+        expect.objectContaining({ generatorArgs: ['arg'], schedule: false }),
+      );
+    });
+
+    it('composes every generator of an array immediately without options', async () => {
+      env.register(Composed, { namespace: 'other:gen' });
+      await generator.composeWith(['composed:gen', 'other:gen'], ['arg'], undefined, true);
+      for (const namespace of ['composed:gen', 'other:gen']) {
+        expect(composeWith).toHaveBeenCalledWith(
+          namespace,
+          expect.objectContaining({ generatorArgs: ['arg'], schedule: false }),
+        );
+      }
+    });
+
     it('composes every generator of an array', async () => {
       env.register(Composed, { namespace: 'other:gen' });
       const generators = await generator.composeWith(['composed:gen', 'other:gen'], ['arg']);

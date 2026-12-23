@@ -567,7 +567,10 @@ export abstract class TasksGenerator extends EventEmitter {
         return this.composeWithOptions<G>(generator, { generatorArgs: args, schedule: !options });
       }
 
-      return this.composeWithOptions<G>(generator, { generatorArgs: args });
+      return this.composeWithOptions<G>(generator, {
+        generatorArgs: args,
+        ...(immediately ? { schedule: false } : {}),
+      });
     }
 
     if (typeof args === 'object') {
